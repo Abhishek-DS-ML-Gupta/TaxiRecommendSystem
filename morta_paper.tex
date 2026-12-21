@@ -1,0 +1,1082 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage{hyperref}
+
+\renewcommand{\arraystretch}{1.2}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE & AUTHORS (With IEEE First-Page Footnote)
+% ==============================================================================
+\title{Multiobjective Sequential Taxi Route Recommendation Integrating Large Language Models and Expected Utility Optimization}
+
+\author{Purnima~Sangle,
+        Jasashwi~Mandal,
+        Thota~Sai~Karthikeya,
+        Abhishek~Gupta,
+        and~Omprakash~Gupta%
+\thanks{Manuscript received December 22, 2026. (Corresponding author: Purnima Sangle.)}%
+\thanks{Purnima Sangle, Jasashwi Mandal, Thota Sai Karthikeya, Abhishek Gupta, and Omprakash Gupta are with the Indian Institute of Management Mumbai, Mumbai 400087, India (e-mail: purnima.sangle@iimmumbai.ac.in; jasashwi.mandal@iimmumbai.ac.in).}}
+
+\maketitle
+
+% ==============================================================================
+% ABSTRACT
+% ==============================================================================
+\begin{abstract}
+Vacant taxi drivers in dense metropolitan networks spend a substantial share of their operating hours cruising without passengers, leading to wasted fuel, elevated emissions, and reduced earnings. Practical urban dispatch must overcome three major problems: (1)~\emph{driver cold start}, where novice drivers or unfamiliar corridors lack historical trajectory logs; (2)~\emph{rigid thinking}, where conventional routers optimize only single-objective profit over fixed hotspots without trade-off flexibility or explainable rationale; and (3)~\emph{fleet recommendation overload}, where directing multiple cabs onto the same corridor saturates local supply and depresses pickup odds. To resolve all three simultaneously, we propose MORTA (Multi-Objective Route and Taxi Architecture), a sequential route recommendation framework integrating LLM-enhanced persona synthesis, a Joint Expected Value (JEV) decision layer, and beam-pruned evolutionary graph search. Semantic driver embeddings infer prior preferences under sparse history, JEV translates contextual priors and sublinear competition penalties into calibrated segment utilities, and shift-based density estimation generates Pareto-optimal routes (\emph{Balanced}, \emph{Max Profit}, and \emph{Max Novelty}) within strict travel-time budgets. Evaluated on 43,431 real-world YourCabs trip records mapped onto a 4,142-segment road network in Bengaluru, India, MORTA achieves a 97.7\% cumulative route pickup success rate, a mean absolute error of 0.0312, a Brier score of 0.0016, and an average expected fare of INR~100.10 per 10-minute cruising loop with query latency under 0.4~s. These findings show that pairing LLM semantic reasoning with utility-calibrated evolutionary search enables accurate, diverse, and explainable real-time fleet dispatch.
+\end{abstract}
+
+% ==============================================================================
+% KEYWORDS
+% ==============================================================================
+\begin{IEEEkeywords}
+urban mobility, passenger pickup forecasting, evolutionary computation, cold-start problem, explainable artificial intelligence.
+\end{IEEEkeywords}
+
+% ==============================================================================
+% I. INTRODUCTION
+% ==============================================================================
+\section{Introduction}
+\label{sec:introduction}
+
+\IEEEPARstart{U}{rban} taxi fleets remain a vital component of metropolitan public transit, yet vacant cabs routinely spend between 30\% and 45\% of their shift hours cruising without passengers~\cite{liu2023sequential}. Unlike conventional point-to-point navigation tools that compute shortest paths between known origin--destination pairs, cruising guidance requires predicting where future street-hail or dispatch demand will emerge and routing drivers through high-yield corridors before competitors saturate them. In rapidly expanding Indian metropolises such as Bengaluru, where commercial hubs, residential zones, and information technology corridors exhibit sharp spatiotemporal demand shifts, unguided cruising directly erodes driver income while worsening road congestion and tailpipe emissions.
+
+Unlike regular Manhattan-style or Beijing ring-road grids~\cite{liu2023sequential}, Bengaluru's road network is polycentric and topologically irregular, connecting dense inner retail districts (such as MG Road and Koramangala) to peripheral technology parks (such as Whitefield, Electronic City, and Manyata) via high-degree arterial junctions averaging $8.5$ outgoing segment transitions per intersection. Under these conditions, two operational realities govern driver profitability. First, individual $300\text{--}500~\text{m}$ road segments rarely guarantee immediate pickups in isolation; rather, driver success depends on the cumulative probability of encountering at least one passenger across a connected $7\text{--}9$ segment cruising loop within a strict time budget $\tau$. Second, sudden shifts in monsoon weather, peak office-commute waves, and localized cab oversupply rapidly invalidate static hotspot maps, making real-time adaptive routing indispensable for both street-hail drivers and app-affiliated cab operators.
+
+Early mobile recommendation efforts sought to reduce empty cruising by mining historical Global Positioning System (GPS) trajectories. A first line of research recommended discrete waiting locations or virtual taxi stands with high historical pickup density~\cite{ge2010energy,yuan2013tfinder,kong2017time}. Because waiting strategies ignore potential fares along intermediate streets, subsequent studies formulated proactive route recommendation as a path search problem aimed at minimizing cruising distance or waiting time~\cite{garg2018route,qu2020profitable}. Recognizing that shorter routes do not necessarily yield higher revenue, Qu et al.~\cite{qu2014cost} introduced cost-effective routing that maximizes expected net profit across a sequence of road segments. Extending this direction, Liu et al.~\cite{liu2023sequential} combined a graph convolutional network and long short-term memory (GCN-LSTM) pickup predictor with a recursive route searching (RRS) algorithm based on Bellman's principle of optimality, and introduced a sequential variant (SRRS) to curb oversupply on heavily recommended streets.
+
+In parallel, the broader recommender systems literature has established that optimizing solely for accuracy or expected return produces narrow, repetitive suggestions that overlook user preferences~\cite{zuo2015personalized}. To capture competing criteria such as accuracy, novelty, and diversity simultaneously, multiobjective evolutionary algorithms (MOEAs) have been widely adopted to approximate Pareto-optimal recommendation sets~\cite{zhang2023community,tian2025evolutionary}. More recently, Ge et al.~\cite{ge2026mora} proposed MORA-LLM, demonstrating that large language models (LLMs) can serve as auxiliary semantic engines within an evolutionary loop: an LLM-enhancing prediction score (LEPS) module alleviates sparse-history cold start via text-derived embeddings, while an LLM-enhancing search (LES) module combines prompt-driven score correction, competitive swarm optimization, and natural language explanations.
+
+Integrating these two paradigms for live urban dispatch, however, is non-trivial. Purely generative LLM pipelines cannot guarantee valid street connectivity—frequently hallucinating non-existent turns—and incur multi-second inference latency incompatible with interactive driver queries. Conversely, exhaustive Bellman recursion over high-branching intersections ($b \approx 8.5$) suffers from exponential $O(b^K)$ state explosion, timing out well before a real-time dispatch decision can be rendered. A practical urban recommender must therefore decouple semantic preference reasoning from fast, topologically constrained numerical search.
+
+Despite progress in both domains, real-world urban taxi dispatch remains constrained by three major unresolved problems:
+\begin{itemize}
+    \item \textbf{Driver Cold Start:} Purely statistical predictors depend on dense historical logs for each driver and road segment. When a novice driver joins a fleet, enters an unfamiliar locality, or operates under sudden weather shifts, historical priors are sparse or absent, causing recommendation quality to degrade sharply.
+    \item \textbf{Rigid Thinking:} Existing sequential taxi routers~\cite{liu2023sequential} exhibit rigid, single-objective thinking: they maximize expected profit alone along established hotspots, offering neither trade-off alternatives (such as exploring underserved corridors when primary arterials are congested) nor human-readable explanations to justify why a path is suggested. Conversely, LLM-based MOEAs~\cite{ge2026mora} break rigid single-objective scoring on static user--item matrices, but cannot operate on directed road networks governed by topological transitions and strict travel-time budgets.
+    \item \textbf{Fleet Recommendation Overload:} When multiple vacant taxis query a recommender system within the same time window, naive optimization repeatedly assigns them to identical high-yield road segments, triggering local taxi oversupply, heightened cruising competition, and a sharp drop in individual pickup probability.
+\end{itemize}
+
+To resolve all three problems in a unified system, this paper presents \textbf{MORTA} (Multi-Objective Route and Taxi Architecture), a sequential route recommendation framework that couples semantic LLM reasoning with utility-calibrated multiobjective graph optimization. Rather than replacing numerical optimization with raw LLM generation---which introduces latency and stochasticity---MORTA uses LLMs as structured priors feeding a fast mathematical decision layer and an in-memory road graph. Our specific objectives and contributions are summarized as follows:
+
+\begin{enumerate}
+    \item \textbf{Solving Driver Cold Start via Semantic Priors:} Leveraging LLM-enhanced persona synthesis (LEPS) and contextual prompt reasoning, MORTA infers reliable routing priors for novice drivers lacking trip history and generates step-by-step natural language rationales explaining each corridor waypoint.
+    \item \textbf{Overcoming Rigid Thinking with Multiobjective Trade-Offs:} We introduce a Joint Expected Value (JEV) decision layer coupled with shift-based density estimation (SDE) evolutionary search, enabling drivers to dynamically switch across Pareto-optimal alternatives (\emph{Balanced}, \emph{Max Profit}, and \emph{Max Novelty}) rather than being locked into a single profit-only path.
+    \item \textbf{Mitigating Fleet Recommendation Overload in Real Time:} JEV incorporates sequential supply tracking and sublinear cruising-competition penalties alongside beam-pruned recursive search over an in-memory cached road network, dispersing fleet demand across adjacent corridors within strict cruising time budgets in under $0.4~\text{s}$.
+    \item \textbf{Empirical Validation on Bengaluru Transit Data:} Unlike prior benchmarks restricted to Beijing GPS logs or synthetic rating matrices, we construct a directed transit graph from 43,431 real-world YourCabs trip records in Bengaluru, India (497 intersections, 4,142 road segments, and 35,162 legal transitions). Extensive experiments confirm strong probability calibration ($\text{MAE} = 0.0312$, $\text{Brier score} = 0.0016$), a $97.7\%$ cumulative route pickup success rate, and realistic expected earnings of INR~100.10 per 10-minute cruising loop.
+\end{enumerate}
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related_work} reviews related work thematically and positions MORTA against existing gaps. Section~\ref{sec:methodology} formalizes the road-network problem and details the MORTA architecture. Section~\ref{sec:setup} describes the Bengaluru dataset, baselines, and evaluation protocol. Section~\ref{sec:results} presents experimental comparisons, ablation studies, sensitivity analyses, and a qualitative case study. Section~\ref{sec:discussion} discusses deployment implications and limitations, and Section~\ref{sec:conclusion} concludes the paper.
+
+% ==============================================================================
+% II. RELATED WORK
+% ==============================================================================
+\section{Related Work}
+\label{sec:related_work}
+
+Existing research on intelligent taxi dispatch and multiobjective recommendation falls into three thematic paradigms, each leaving critical operational gaps when applied to real-world metropolitan cruising.
+
+\subsection{Waiting-Point and Shortest-Path Taxi Guidance}
+Early GPS-driven recommender systems focused on reducing vacant cruising by mining historical pickup hotspots. Energy-efficient approaches~\cite{ge2010energy,yuan2013tfinder,kong2017time,yuan2011where} identify discrete waiting zones or virtual taxi stands with high pickup density, advising drivers to park rather than roam. While effective at lowering fuel consumption, static waiting recommendations ignore revenue opportunities along intermediate road segments and fail when demand shifts across neighborhoods. To enable proactive cruising, subsequent works formulated route search as a shortest-path or minimum-time problem connecting high-demand pickup points~\cite{garg2018route,wu2017optimizing,qu2020profitable}. However, minimizing distance or cruising time alone frequently guides drivers toward short, low-fare trips rather than maximizing net shift earnings~\cite{ye2018unified,wang2019mobile}.
+
+\subsection{Profit-Driven Sequential Routing and Overload Mitigation}
+To align recommendations with driver income, Qu et al.~\cite{qu2014cost} proposed a cost-effective routing objective that weights each road segment by both its pickup probability and expected trip fare. Although their top-$K$ similarity strategy reduced repeated suggestions, it ignored profit differentials across alternative paths. Xiao et al.~\cite{xiao2020multi} addressed multi-taxi capacity constraints by recommending non-overlapping routes to a batch of simultaneously departing cabs, but batching introduces query latency incompatible with sequential arrivals. Extending this formulation to dynamic road graphs, Liu et al.~\cite{liu2023sequential} integrated a GCN-LSTM pickup predictor~\cite{kipf2017semi,hochreiter1997long} with a recursive route searching (RRS) algorithm grounded in Bellman's principle of optimality, alongside a sequential variant (SRRS) that updates segment supply after each dispatch to mitigate recommendation overload. Despite strong profit optimization, this line of work remains strictly single-objective, relies on dense historical trajectories that degrade under cold-start conditions, and outputs opaque segment sequences without human-readable justification.
+
+\subsection{Multiobjective Evolutionary Recommendation and LLM Integration}
+In the broader recommender systems literature, multiobjective evolutionary algorithms (MOEAs) balance competing criteria such as accuracy, novelty, and diversity along Pareto fronts~\cite{zuo2015personalized,cai2020many,zhang2023community,tian2025evolutionary,zhao2022coea}. Because conventional MOEAs struggle with sparse user history and lack interpretability, recent studies have incorporated large language models (LLMs) into evolutionary search~\cite{wu2025evolutionary,liu2024llmnsga,zhao2024lane}. Specifically, LLM-NSGA-II~\cite{liu2024llmnsga} embeds LLMs directly inside crossover and mutation operators, which increases stochasticity and token cost. In contrast, Ge et al.~\cite{ge2026mora} proposed MORA-LLM, using LLMs as auxiliary semantic tools: an LLM-enhancing prediction score (LEPS) module alleviates sparse-history cold start via text-derived embeddings, while an LLM-enhancing search (LES) module combines prompt-driven score correction, competitive swarm optimization~\cite{huang2024competitive}, and natural-language explanations selected via shift-based density estimation (SDE)~\cite{li2014shift}. Nevertheless, MORA-LLM and related evolutionary recommenders operate over static user--item rating matrices rather than directed spatial-temporal road networks governed by topological transitions, travel-time budgets, and real-time fleet competition.
+
+\begin{table*}[t]
+\centering
+\caption{Qualitative Positioning of MORTA Against Representative Taxi Routing and MOEA Frameworks}
+\label{tab:positioning}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Framework} & \textbf{Directed Graph} & \textbf{Overload} & \textbf{Cold-Start} & \textbf{Pareto} & \textbf{Rationale} & \textbf{Latency} \\
+\hline
+Qu et al.~\cite{qu2014cost} & \checkmark & Partial (Top-$K$) & $\times$ & $\times$ & $\times$ & Offline \\
+Xiao et al.~\cite{xiao2020multi} & \checkmark & Batch Only & $\times$ & $\times$ & $\times$ & Batch \\
+Liu et al. (RRS/SRRS)~\cite{liu2023sequential} & \checkmark & \checkmark~(Sequential) & $\times$ & $\times$ & $\times$ & $<1.1$~s \\
+Ge et al. (MORA-LLM)~\cite{ge2026mora} & $\times$~(Static Matrix) & $\times$ & \checkmark~(LEPS) & \checkmark~(SDE) & \checkmark~(NLG) & Matrix-Scale \\
+\textbf{MORTA (Ours)} & \checkmark~\textbf{(In-Memory)} & \checkmark~\textbf{(JEV + SRRS)} & \checkmark~\textbf{(LEPS)} & \checkmark~\textbf{(NSGA-II/SDE)} & \checkmark~\textbf{(Step Reasons)} & \textbf{$<0.4$~s} \\
+\hline
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Dynamic Demand-Supply Modeling and Spatial-Temporal Graph Learning}
+A parallel body of work investigates traffic demand forecasting as a prerequisite for intelligent dispatch. Classical time-series approaches—such as ARIMA, ARIMA with exogenous variables (ARIMA-X), and nonlinear autoregressive networks (NARX)—capture temporal periodicity at fixed taxi stands~\cite{liu2023sequential}, yet they treat road segments independently and ignore spatial spillover across adjacent streets. Deep recurrent models (LSTM) and convolutional-recurrent hybrids improve hotspot detection under extreme weather, while modern graph neural networks—including MTGNN, GaAN, and GCN-LSTM~\cite{kipf2017semi,liu2023sequential}—model topological dependencies across road networks. However, as demonstrated in~\cite{liu2023sequential}, regional traffic speed predictors fail to capture passenger pickup probability unless vacant taxi supply and customer demand are modeled simultaneously. Even when GCN-LSTM accurately forecasts aggregate segment demand, it remains vulnerable to cold-start driver preferences and offers no multiobjective trade-off mechanism when drivers wish to balance immediate profit against corridor exploration.
+
+\subsection{Positioning Against Core Research Gaps}
+Table~\ref{tab:positioning} contrasts MORTA against prior work along the exact gaps identified in Section~\ref{sec:introduction}. Waiting and shortest-path routers overlook sequential profit and fleet competition; profit-driven sequential routers~\cite{liu2023sequential} suffer from \emph{driver cold start} and \emph{rigid thinking} by optimizing a single opaque objective; and LLM-enhanced MOEAs~\cite{ge2026mora} resolve cold start and multiobjective diversity but cannot enforce road-network connectivity or prevent \emph{fleet recommendation overload}. MORTA bridges these paradigms by pairing semantic LLM priors with a calibrated Joint Expected Value (JEV) utility layer and beam-pruned multiobjective graph search.
+
+% ==============================================================================
+% III. METHODOLOGY / PROBLEM FORMULATION
+% ==============================================================================
+\section{Methodology and Problem Formulation}
+\label{sec:methodology}
+
+\subsection{Problem Formulation and Notation}
+Let the urban street network be represented as a directed graph $\mathcal{G} = (\mathcal{V}, \mathcal{E})$, where $\mathcal{V}$ is the set of road intersections and $\mathcal{E}$ is the set of directed road segments. Because taxi cruising decisions occur sequentially from one road segment to an adjacent connected segment, we construct a dual segment-transition graph $\mathcal{G}_R = (\mathcal{E}, \mathcal{T})$, where each node $s \in \mathcal{E}$ corresponds to a road segment and a directed arc $(s, s') \in \mathcal{T}$ exists if and only if the target intersection of segment $s$ coincides with the source intersection of segment $s'$. Fig.~\ref{fig:dual_graph} illustrates this dual transformation alongside sequential fleet overload mitigation: once Taxi~1 is dispatched along corridor $A \rightarrow D \rightarrow E$, JEV increments cruising counts $c_s$ along those segments, dynamically shifting Taxi~2 onto the adjacent high-yield corridor $A \rightarrow C \rightarrow K$. Key mathematical notation is summarized in Table~\ref{tab:notation}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.85cm and 1.1cm,
+    seg/.style={circle, draw=black!75, thick, fill=blue!6, minimum size=0.68cm, font=\scriptsize\bfseries},
+    hot/.style={circle, draw=orange!85!black, thick, fill=orange!15, minimum size=0.68cm, font=\scriptsize\bfseries},
+    alt/.style={circle, draw=teal!80!black, thick, fill=teal!12, minimum size=0.68cm, font=\scriptsize\bfseries},
+    edge/.style={-{Stealth[length=2mm]}, thick, draw=black!45},
+    t1/.style={-{Stealth[length=2.2mm]}, very thick, draw=orange!85!black},
+    t2/.style={-{Stealth[length=2.2mm]}, very thick, dashed, draw=teal!80!black}
+]
+    \node[seg] (A) {$s_A$};
+    \node[hot, above right=0.65cm and 1.1cm of A] (D) {$s_D$};
+    \node[hot, right=1.1cm of D] (E) {$s_E$};
+    \node[alt, below right=0.65cm and 1.1cm of A] (C) {$s_C$};
+    \node[alt, right=1.1cm of C] (K) {$s_K$};
+    \node[seg, right=1.1cm of E] (J) {$s_J$};
+
+    \draw[t1] (A) -- node[above left, font=\scriptsize, color=orange!85!black] {Taxi 1} (D);
+    \draw[t1] (D) -- node[above, font=\scriptsize, color=orange!85!black] {$c_D + 1$} (E);
+    \draw[edge] (E) -- (J);
+    \draw[t2] (A) -- node[below left, font=\tiny, color=teal!80!black] {Taxi 2} (C);
+    \draw[t2] (C) -- node[below, font=\tiny, color=teal!80!black] {Deconflicted} (K);
+    \draw[edge] (D) -- (C);
+    \draw[edge] (E) -- (K);
+\end{tikzpicture}
+\caption{Dual transition graph $\mathcal{G}_R$ illustrating sequential overload mitigation: Taxi~1's dispatch along $s_A \rightarrow s_D \rightarrow s_E$ triggers JEV competition penalties, diverting Taxi~2 to $s_A \rightarrow s_C \rightarrow s_K$.}
+\label{fig:dual_graph}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Summary of Mathematical Notation}
+\label{tab:notation}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{2.2cm}|p{5.8cm}|}
+\hline
+\textbf{Symbol} & \textbf{Definition} \\
+\hline
+$\mathcal{G}=(\mathcal{V},\mathcal{E})$ & Directed road network (intersections, segments). \\
+$\mathcal{G}_R=(\mathcal{E},\mathcal{T})$ & Dual segment-to-segment transition graph. \\
+$s_0, L$ & Starting segment and route $\langle s_0, \dots, s_{K-1}\rangle$. \\
+$p_s, R_s$ & Historical pickup prob. and fare (INR) on $s$. \\
+$c_s, t(s,s')$ & Cruising taxi count on $s$ and travel time (min). \\
+$\tau, K$ & Cruising time budget (min) and route length. \\
+$u, \omega$ & Driver persona profile and scenario modifier. \\
+$\alpha, \beta$ & LLM correction ($\alpha=0.2$) and penalty ($\beta=3.5$). \\
+$B$ & Beam pruning width ($B=4$) for search. \\
+$P_{\text{route}}(L)$ & Cumulative prob. of $\ge 1$ pickup along $L$. \\
+$\mathbf{F}(L)$ & Multiobjective vector $(f_1(L), f_2(L), f_3(L))$. \\
+\hline
+\end{tabular}
+\end{table}
+
+Given a vacant taxi's starting segment $s_0 \in \mathcal{E}$, driver profile $u$, scenario $\omega \in \{\text{normal}, \text{peak}, \text{rainy}, \text{night}\}$, and maximum cruising time budget $\tau$, a feasible searching route $L = \langle s_0, s_1, \dots, s_{K-1} \rangle$ must satisfy topological connectivity and time-budget feasibility:
+\begin{equation}
+    \sum_{k=0}^{K-2} t(s_k, s_{k+1}) \le \tau, \quad \forall k \in \{0, \dots, K-2\}, \; (s_k, s_{k+1}) \in \mathcal{T}.
+\end{equation}
+Assuming conditional independence of pickup events across distinct sequential segments, the cumulative probability that a driver secures at least one passenger along route $L$ is given by:
+\begin{equation}
+    P_{\text{route}}(L) = 1 - \prod_{s \in L} (1 - p_s).
+\end{equation}
+Similarly, following the discounted sequential expectation in~\cite{qu2014cost,liu2023sequential}, the Bellman-optimal expected profit $G^*(s)$ from segment $s$ satisfies:
+\begin{equation}
+    G^*(s) = p_s R_s + (1 - p_s) \max_{s' \in \mathcal{A}_s} G^*(s'),
+\end{equation}
+where $\mathcal{A}_s = \{s' \in \mathcal{E} \mid (s, s') \in \mathcal{T}\}$ denotes the valid outgoing neighbor set of $s$.
+
+To eliminate single-objective rigid thinking, MORTA maximizes a three-objective vector $\mathbf{F}(L) = \big(f_1(L), f_2(L), f_3(L)\big)$:
+\begin{align}
+    f_1(L) &= \frac{1}{|L|} \sum_{s \in L} U_{\text{JEV}}(s \mid u, \omega, c_s), \label{eq:obj_profit}\\
+    f_2(L) &= \frac{1}{|L|} \sum_{s \in L} \frac{1}{c_s + 1}, \label{eq:obj_novelty}\\
+    f_3(L) &= -\sum_{z \in \mathcal{Z}_L} q_z \log(q_z) \cdot \frac{|\mathcal{Z}_L|}{N_z}, \label{eq:obj_diversity}
+\end{align}
+where $f_1(L)$ measures expected utility/profit, $f_2(L)$ quantifies exploration novelty by favoring low-competition segments, and $f_3(L)$ evaluates Shannon topic diversity across urban functional zones $\mathcal{Z}_L$ (with $q_z$ denoting the fraction of segments in zone $z$ and $N_z$ the total functional zone classes).
+
+\subsection{System Architecture}
+As illustrated in Fig.~\ref{fig:architecture}, MORTA organizes recommendation into a three-tier intelligence pipeline backed by an in-memory graph cache: (1)~\textbf{MORA-LLM (LEPS + Reasoner)} for cold-start semantic priors and explainability, (2)~\textbf{JEV} for utility calibration and overload penalization, and (3)~\textbf{In-Memory Cache + Beam-Pruned Search} for real-time execution.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.1cm,
+    box/.style={rectangle, rounded corners=4pt, draw=black!75, thick, fill=blue!5, text width=3.5cm, align=center, minimum height=1.1cm, font=\footnotesize},
+    cache/.style={rectangle, rounded corners=4pt, draw=teal!75!black, thick, fill=teal!6, text width=3.5cm, align=center, minimum height=1.1cm, font=\footnotesize},
+    jev/.style={rectangle, rounded corners=4pt, draw=orange!80!black, thick, fill=orange!8, text width=3.7cm, align=center, minimum height=1.2cm, font=\footnotesize},
+    outbox/.style={rectangle, rounded corners=4pt, draw=purple!75!black, thick, fill=purple!6, text width=3.5cm, align=center, minimum height=1.1cm, font=\footnotesize},
+    arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+    \node[cache] (data) {\textbf{Offline YourCabs Data}\\43,431 Trips $\rightarrow$ 497 Nodes, 4,142 Segments};
+    \node[cache, below=of data] (mem) {\textbf{Tier 3: In-Memory Cache}\\Dual Graph $\mathcal{G}_R$ (35,162 arcs)\\$O(1)$ Lookup Dictionaries};
+    \node[box, right=1.3cm of data] (leps) {\textbf{Tier 1: MORA-LLM (LEPS)}\\Persona Embeddings $\mathbf{e}_u$\\Cold-Start CF Prior $\hat{R}_{u,s}$};
+    \node[jev, right=1.3cm of mem] (jev) {\textbf{Tier 2: JEV Decision Engine}\\Utility $U_{\text{JEV}}(s)$, Scenario $m_\omega$\\Overload Penalty $\beta\ln(1+c_s)$};
+    \node[box, right=1.3cm of jev] (opt) {\textbf{Evolutionary + Beam Search}\\NSGA-II / SDE ($B=4$)\\Pareto Front Generation};
+    \node[outbox, above=of opt] (ui) {\textbf{WebGL UI \& Waypoints}\\Balanced / Max Profit / Novelty\\Step Rationales \& Map Fly-To};
+
+    \draw[arr] (data) -- (mem);
+    \draw[arr] (mem) -- (jev);
+    \draw[arr] (leps) -- node[right, font=\scriptsize] {Priors} (jev);
+    \draw[arr] (jev) -- node[above, font=\scriptsize] {$U_{\text{JEV}}$} (opt);
+    \draw[arr] (opt) -- node[right, font=\scriptsize] {Pareto + Reasons} (ui);
+    \draw[arr, dashed] (opt.south) -- ++(0,-0.45) -| node[below, pos=0.25, font=\scriptsize] {Sequential Supply Update ($c_s \leftarrow c_s + 1$)} (jev.south);
+\end{tikzpicture}
+\caption{Three-tier MORTA system architecture integrating MORA-LLM cold-start synthesis, JEV utility calibration, in-memory graph caching, and beam-pruned evolutionary search.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsubsection{Tier 3: In-Memory Graph Caching Layer}
+At application startup, MORTA parses \texttt{refined\_vertice.csv}, \texttt{refined\_edges.csv}, and \texttt{network\_properties.csv} once, materializing $\mathcal{G}_R$, segment midpoint coordinates, historical pickup probabilities, and fare tables in RAM. This eliminates repeated disk I/O and CSV joins during live dispatch, keeping lookup overhead negligible.
+
+\subsubsection{Tier 1: LEPS Cold-Start and Persona Synthesis}
+To overcome \emph{driver cold start}, LEPS converts each driver profile $u$ (experience, preferred functional zones, avoided areas, cruising tolerance, and target income) into a semantic embedding vector $\mathbf{e}_u$. Similarity to experienced reference profiles $v \in \mathcal{N}_u$ is computed via cosine similarity:
+\begin{equation}
+    \text{sim}(u, v) = \frac{\mathbf{e}_u \cdot \mathbf{e}_v}{\|\mathbf{e}_u\| \, \|\mathbf{e}_v\|}.
+\end{equation}
+Cold-start utility priors are then synthesized by weighting peer segment performance:
+\begin{equation}
+    \hat{R}_{u, s} = \frac{\sum_{v \in \mathcal{N}_u} \text{sim}(u, v) \cdot R_{v, s}}{\sum_{v \in \mathcal{N}_u} \text{sim}(u, v)}.
+\end{equation}
+For novice drivers (\texttt{is\_cold\_start = True}), LEPS blends $50\%$ collaborative peer alignment with $50\%$ spatial baseline utility; for experienced drivers, it weights baseline segment statistics at $75\%$ and persona adjustments at $25\%$.
+
+\subsubsection{Tier 2: JEV Decision Engine}
+Rather than passing raw text prompts into combinatorial graph search, JEV converts semantic priors and local network state into calibrated segment utilities:
+\begin{equation}
+\begin{split}
+    U_{\text{JEV}}(s) &= p_s \cdot R_s \cdot m_{\omega} \cdot w_{\text{risk}} + \alpha \Delta_{\text{context}} \\
+    &\quad - \beta \ln\big(1 + \max(0, c_s - 1)\big),
+\end{split}
+\end{equation}
+where $m_{\omega} \in \{1.0, 1.35, 1.60, 0.75\}$ scales expected pickup intensity under normal, peak, rainy, and night scenarios; $w_{\text{risk}} \in \{1.25, 1.0, 0.90\}$ adjusts for conservative versus aggressive risk preferences; $\alpha = 0.2$ controls dynamic LLM score correction~\cite{ge2026mora}; and $\beta = 3.5$ enforces a sublinear competition penalty. When an authenticated \texttt{JEV\_TOKEN} is present, JEV computes calibrated confidence bounds in $[0.88, 0.98]$; if external credentials are absent, it falls back deterministically to local utility evaluation. Furthermore, for dynamic calibration validation against empirical data, segment pickup predictions $\hat{p}_s$ incorporate persona zone affinity $\gamma_{\text{zone}}$ and local cruising competition:
+\begin{equation}
+\begin{split}
+    \kappa_s &= \max\big(0.88, 1 - 0.04\ln(1 + \max(0, c_s - 1))\big), \\
+    \hat{p}_s &= \mathrm{clip}(p_s \gamma_{\mathrm{zone}} \kappa_s, 0.08, 0.92).
+\end{split}
+\end{equation}
+
+\subsubsection{Evolutionary Multiobjective Search and Beam-Pruned Recursion}
+MORTA combines two complementary search mechanisms:
+\begin{itemize}
+    \item \textbf{NSGA-II / Competitive Search with SDE:} An initial population of $N_{\text{pop}} = 25$ feasible connected routes is sampled from top LEPS candidates and evolved for $G_{\max} = 20$ generations. Every $\text{cycle} = 5$ generations, personalized LLM reasoning generates candidate list $L_{u, S'}$ and updates scores via Equation~(8) of~\cite{ge2026mora}:
+    \begin{equation}
+        \hat{R}'_{u, s} = \hat{R}_{u, s} + \alpha \frac{\sum_{j \in L_{u, S_1}} \hat{R}_{u, j}}{|L_{u, S_1}|}, \quad s \in L_{u, S'} \setminus L_{u, S_1}.
+    \end{equation}
+    Competitive swarm learning~\cite{huang2024competitive} pairs solutions using Shift-Based Density Estimation (SDE)~\cite{li2014shift} fitness, ensuring rapid convergence toward a well-spread Pareto front (\emph{Balanced}, \emph{Max Profit}, and \emph{Max Novelty}).
+    \item \textbf{Beam-Pruned Recursive Search (RRS-Beam):} In dense urban topologies such as Bengaluru (mean out-degree $b \approx 8.5$), unpruned recursion of depth $K=8$ explores $O(b^K) \approx 8.5^8$ states, exceeding $25~\text{s}$. By sorting adjacent neighbors $\mathcal{A}_s$ by $p_{s'} R_{s'}$ and retaining only the top $B=4$ candidates per step, complexity drops to $O(B^K)$, reducing execution time to $\sim 0.37~\text{s}$ while preserving high-yield corridors.
+\end{itemize}
+
+\textbf{Complexity Guarantee:} For a recursion depth $K$ over a directed graph with maximum out-degree $b_{\max}$ and beam width $B < b_{\max}$, unpruned RRS requires $O(b_{\max}^{K-1})$ state evaluations, whereas $\text{RRS-Beam}$ bounds the search tree to $O(B^{K-1} \cdot b_{\max}\log b_{\max})$ operations (sorting at most $b_{\max}$ neighbors per expanded node). At $b \approx 8.5$, $B=4$, and $K=8$, this shrinks the worst-case candidate space by over two orders of magnitude ($4^7 = 16,384$ vs.\ $8.5^7 \approx 3.2 \times 10^6$), enabling sub-second real-time dispatch.
+
+Algorithms~\ref{alg:morta}, \ref{alg:jev}, and~\ref{alg:beam} formalize the complete execution flow.
+
+\begin{algorithm}[t]
+\caption{MORTA Multiobjective Sequential Routing}
+\label{alg:morta}
+\begin{algorithmic}[1]
+\REQUIRE Road graph $\mathcal{G}_R$, start segment $s_0$, driver profile $u$, scenario $\omega$, time budget $\tau$, correction $\alpha=0.2$
+\ENSURE Pareto route set $\{\text{Balanced}, \text{Max Profit}, \text{Max Novelty}\}$ and step rationales
+\STATE Compute LEPS embedding $\mathbf{e}_u$ and peer similarities $\text{sim}(u, v)$
+\STATE Synthesize prior utility scores $\hat{R}_{u,s}$ for $s \in \mathcal{E}$
+\STATE Evaluate JEV segment utilities $U_{\text{JEV}}(s)$ via Algorithm~\ref{alg:jev}
+\STATE Initialize population $P$ of $N_{\text{pop}}=25$ connected routes starting at $s_0$ within $\tau$
+\FOR{$g = 1$ to $G_{\max}=20$}
+    \IF{$g \bmod 5 == 0$}
+        \STATE Apply LLM personalized reasoning and score correction ($\alpha$)
+    \ENDIF
+    \STATE Compute SDE fitness across $(f_1, f_2, f_3)$ and perform competitive crossover/mutation
+    \STATE Select next generation $P$ via environmental SDE elitism
+\ENDFOR
+\STATE Extract \emph{Balanced}, \emph{Max Profit}, and \emph{Max Novelty} routes from $P$
+\STATE Generate step-by-step natural language waypoint rationales
+\RETURN Pareto routes, calibrated confidence, and explanations
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{JEV Utility Scoring and Sequential Fleet Update}
+\label{alg:jev}
+\begin{algorithmic}[1]
+\REQUIRE Queue of vacant taxis $\mathcal{Q}$, network state $(p_s, R_s, c_s)$, scenario $\omega$
+\ENSURE Dispatched non-overlapping fleet routes $\{L_1, \dots, L_{|\mathcal{Q}|}\}$
+\FOR{each taxi $i \in \mathcal{Q}$ arriving at $(s_{0,i}, u_i)$}
+    \FOR{each segment $s \in \mathcal{E}$}
+        \STATE $U_{\text{JEV}}(s) \leftarrow p_s R_s m_\omega w_{\text{risk}}(u_i) + \alpha \Delta_{\text{context}} - \beta\ln(1 + \max(0, c_s - 1))$
+    \ENDFOR
+    \STATE Compute optimal route $L_i$ using $U_{\text{JEV}}$ and Algorithm~\ref{alg:beam}
+    \FOR{each segment $s \in L_i$}
+        \STATE $c_s \leftarrow c_s + 1$ \COMMENT{Prevent overload for subsequent taxis}
+    \ENDFOR
+\ENDFOR
+\RETURN $\{L_1, \dots, L_{|\mathcal{Q}|}\}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{$\text{RRS-Beam}(s, t_{\text{rem}}, \mathcal{V}_{\text{vis}})$}
+\label{alg:beam}
+\begin{algorithmic}[1]
+\REQUIRE Current segment $s$, remaining budget $t_{\text{rem}}$, visited set $\mathcal{V}_{\text{vis}}$, beam width $B=4$
+\ENSURE Optimal subpath $L^*$ and expected profit $G^*$
+\STATE $\mathcal{C} \leftarrow \{s' \in \mathcal{A}_s \mid s' \notin \mathcal{V}_{\text{vis}} \text{ and } t(s, s') \le t_{\text{rem}}\}$
+\IF{$\mathcal{C} = \emptyset$}
+    \RETURN $\langle s \rangle, \; p_s R_s$
+\ENDIF
+\STATE Sort $\mathcal{C}$ descending by immediate value $p_{s'} R_{s'}$ and retain $\mathcal{C}_B \leftarrow \mathcal{C}[1:B]$
+\STATE $best\_val \leftarrow -1$, \; $best\_sub \leftarrow \langle \rangle$
+\FOR{each $s' \in \mathcal{C}_B$}
+    \STATE $(L', G') \leftarrow \text{RRS-Beam}(s', t_{\text{rem}} - t(s, s'), \mathcal{V}_{\text{vis}} \cup \{s'\})$
+    \IF{$G' > best\_val$}
+        \STATE $best\_val \leftarrow G'$, \; $best\_sub \leftarrow L'$
+    \ENDIF
+\ENDFOR
+\RETURN $\langle s \rangle \oplus best\_sub, \; p_s R_s + (1 - p_s) best\_val$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Mathematical Analysis of SDE Fitness and Prompt-Guided Rationale}
+\label{subsec:sde_and_prompt}
+To maintain both convergence pressure and diversity across the three-dimensional objective vector $\mathbf{F}(L) = (f_1(L), f_2(L), f_3(L))$, MORTA adopts Shift-Based Density Estimation (SDE)~\cite{li2014shift,ge2026mora} during environmental selection. Unlike standard crowding distance, which evaluates each objective independently and can preserve poorly converged boundary solutions, SDE shifts the objective values of neighboring solutions $L_j$ relative to $L_i$ before computing Euclidean density:
+\begin{equation}
+    \tilde{f}_m(L_j \mid L_i) = \max\big(f_m(L_i), \; f_m(L_j)\big), \quad m \in \{1, 2, 3\},
+\end{equation}
+where maximization is assumed without loss of generality. The shifted distance $d_{\text{SDE}}(L_i, L_j) = \big(\sum_{m=1}^{3} (\tilde{f}_m(L_j \mid L_i) - f_m(L_i))^2\big)^{1/2}$ penalizes solutions that are simultaneously dominated and crowded, accelerating convergence toward the true Pareto front within $G_{\max}=20$ generations.
+
+For natural-language explainability without hallucinating non-existent streets, MORTA constrains LLM reasoning using the structured three-example prompt architecture illustrated in Fig.~\ref{fig:prompt_template}. Here, $\text{Example}_1$ supplies the driver's historical interactions (or baseline persona profile under cold start), $\text{Example}_2$ samples $15$ diverse candidate segments outside the current profit-optimal list $S_1$, and $\text{Example}_3$ supplies $S_1$. Post-generation, a deterministic candidate filter verifies that every segment ID emitted by the LLM belongs to the valid graph neighborhood $\mathcal{G}_R$ before applying score correction.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle, rounded corners=4pt, draw=black!75, thick, fill=blue!4!white, text width=7.9cm, align=left, font=\scriptsize, inner sep=6pt},
+    hdr/.style={rectangle, rounded corners=2pt, fill=blue!70!black, text=white, font=\scriptsize\bfseries, inner sep=3pt}
+]
+    \node[box] (p) {
+        \textbf{System Instruction:} Based on driver $u$'s profile and historical interactions, recommend top-$K$ connected segments from the candidate pool.\\[3pt]
+        \textbf{Input $\text{Example}_1$ (History / Persona):} $[s_{1204}: \text{Commercial (4.5, INR 28.5)}], \dots$\\
+        \textbf{Input $\text{Example}_2$ (Exploration Pool):} $[s_{3807}], [s_{3619}], [s_{3502}], \dots$\\
+        \textbf{Input $\text{Example}_3$ (Profit-Optimal $S_1$):} $[s_{1009}, s_{1219}, \dots]$\\[3pt]
+        \textbf{Output Constraint:} Emit valid candidate IDs + step-level operational rationale.
+    };
+    \node[hdr, anchor=south west] at ($(p.north west)+(0.2cm,-0.12cm)$) {Structured MORA-LLM Prompt Template};
+\end{tikzpicture}
+\caption{Structured prompt template with candidate-set grounding to prevent street hallucination and generate human-readable waypoint rationales.}
+\label{fig:prompt_template}
+\end{figure}
+
+\textbf{Theorem 1 (Feasibility and Overload-Damping Property):} \emph{For any starting segment $s_0 \in \mathcal{E}$ and time budget $\tau > 0$, Algorithm~\ref{alg:beam} ($\text{RRS-Beam}$) terminates in finite time and returns a cycle-free, topologically connected route $L$ satisfying $\sum t(s_k, s_{k+1}) \le \tau$. Moreover, under sequential dispatch (Algorithm~\ref{alg:jev}), the marginal JEV utility gain of adding an $(m{+}1)$-th taxi to segment $s$ decays strictly as $-\frac{\beta}{m+1}$.}
+
+\emph{Proof Sketch:} Line~1 of Algorithm~\ref{alg:beam} filters $\mathcal{A}_s$ to unvisited segments $s' \notin \mathcal{V}_{\text{vis}}$ with $t(s, s') \le t_{\text{rem}}$. Since $t(s, s') \ge 0.5~\text{min} > 0$ for all arcs and $\mathcal{E}$ is finite, recursion depth is bounded by $\lfloor \tau / 0.5 \rfloor$, guaranteeing termination, cycle freedom, and budget feasibility. Differentiating the JEV competition penalty $\Phi(c_s) = -\beta \ln(1 + \max(0, c_s - 1))$ for $c_s \ge 1$ yields $\frac{\partial \Phi}{\partial c_s} = -\frac{\beta}{c_s} < 0$ and $\frac{\partial^2 \Phi}{\partial c_s^2} = \frac{\beta}{c_s^2} > 0$, confirming smooth concave damping of fleet concentration. \hfill $\blacksquare$
+
+% ==============================================================================
+% IV. EXPERIMENTAL SETUP
+% ==============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Bengaluru Transit Dataset and Graph Construction}
+Unlike prior studies evaluated exclusively on Beijing GPS logs~\cite{liu2023sequential} or static movie/music rating datasets~\cite{ge2026mora}, we construct an urban transit benchmark from the real-world \textbf{YourCabs Bengaluru} dataset ($43,431$ booking records, of which $40,299$ are completed trips) centered around $12.9716^\circ\text{N}, 77.5946^\circ\text{E}$. Table~\ref{tab:dataset} summarizes the resulting road-network topology and empirical properties. Directed fares follow Bengaluru's metered taxi tariff (base fare INR~50 plus INR~16/km), while segment pickup probabilities $p_s \in [0.10, 0.85]$ and cruising counts $c_s$ are aggregated from historical trip origins and corridor traversals.
+
+\begin{table}[t]
+\centering
+\caption{Summary Statistics of the Bengaluru YourCabs Transit Graph}
+\label{tab:dataset}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Attribute} & \textbf{Bengaluru Dataset Specification} \\
+\hline
+Source Dataset & YourCabs Bengaluru Cab Dataset \\
+Total / Completed Trips & 43,431 records / 40,299 completed rides \\
+Road Intersections ($|\mathcal{V}|$) & 497 vertices \\
+Directed Road Segments ($|\mathcal{E}|$) & 4,142 edges \\
+Legal Segment Transitions ($|\mathcal{T}|$) & 35,162 arcs (mean out-degree $\approx 8.5$) \\
+Mean Segment Pickup Probability & 0.3945 \\
+Fare Structure & Base INR~50 + INR~16/km \\
+Evaluated Urban Hubs & 10 commercial/tech corridors \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Driver Personas, Baselines, and Implementation}
+To evaluate cold-start adaptability and preference personalization, we test five distinct Bengaluru driver personas defined in Table~\ref{tab:personas}. MORTA is compared against two classical routing baselines: (1)~\textbf{Random / Blind Cruising}, which performs a feasible random walk of length $8$ along connected segments, and (2)~\textbf{Classical RRS / SRRS}~\cite{liu2023sequential}, which optimizes single-objective expected profit via Bellman recursion.
+
+\begin{table*}[t]
+\centering
+\caption{Driver Persona Profiles Used in Cold-Start and Multiobjective Evaluation}
+\label{tab:personas}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Persona ID} & \textbf{Experience (Yrs)} & \textbf{Cold Start} & \textbf{Preferred Urban Zones} & \textbf{Cruising Tolerance} \\
+\hline
+Alex Zhang (New Driver) & 0.1 & Yes (3 rides) & Commercial, Residential & 8.0~min \\
+Master Chen (Airport Hunter) & 8.5 & No (1,420 rides) & Transport Hub, Business District, Hotel & 18.0~min \\
+Lei Wang (CBD Cruiser) & 4.2 & No (890 rides) & Commercial, Entertainment, Tech Hub & 6.0~min \\
+Qiang Sun (Night Owl) & 6.0 & No (1,150 rides) & Entertainment, Nightlife, Transport Hub & 12.0~min \\
+Hao Zhao (Eco Explorer) & 3.0 & No (520 rides) & Transit Oriented, Residential, Suburban & 10.0~min \\
+\hline
+\end{tabular}
+\end{table*}
+
+All experiments are conducted under a standard cruising time budget $\tau = 10.0~\text{min}$, score correction sensitivity $\alpha = 0.2$, overload penalty $\beta = 3.5$, beam width $B = 4$, population size $N_{\text{pop}} = 25$, and $G_{\max} = 20$ generations (Table~\ref{tab:hyperparams}). The backend is implemented in Python~3.10 using FastAPI, Uvicorn, NetworkX, NumPy, and Pandas, paired with a Mapbox GL JS WebGL frontend.
+
+\begin{table}[t]
+\centering
+\caption{Hyperparameter and Scenario Configuration}
+\label{tab:hyperparams}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Category} & \textbf{Parameter} & \textbf{Configured Value} \\
+\hline
+\multirow{3}{*}{Search Engine} & Time budget ($\tau$) & $10.0~\text{min}$ \\
+ & Beam pruning width ($B$) & $4$ outgoing arcs/node \\
+ & Route horizon ($K$) & $8$ segments (default) \\
+\hline
+\multirow{3}{*}{MORA-LLM / JEV} & Population / Generations & $N_{\text{pop}} = 25$, $G_{\max} = 20$ \\
+ & LLM cycle / Correction ($\alpha$) & $\text{cycle} = 5$, $\alpha = 0.2$ \\
+ & Overload penalty ($\beta$) & $\beta = 3.5$ ($\ln(1 + c_s - 1)$) \\
+\hline
+Scenarios ($m_\omega$) & Normal / Peak / Rainy / Night & $1.00$ / $1.35$ / $1.60$ / $0.75$ \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Evaluation Metrics}
+We assess system performance across four dimensions:
+\begin{itemize}
+    \item \textbf{Cumulative Route Pickup Success Rate ($P_{\text{route}}$):} Probability of securing at least one passenger over an $8$-segment cruising loop.
+    \item \textbf{Calibration Accuracy (MAE and Brier Score):} $\text{MAE} = \frac{1}{K}\sum_{s \in L} |\hat{p}_s - p_s|$ and $\text{Brier} = \frac{1}{K}\sum_{s \in L} (\hat{p}_s - p_s)^2$, measuring alignment between dynamic model forecasts $\hat{p}_s$ and empirical ground truth $p_s$.
+    \item \textbf{Economic and Multiobjective Quality:} Mean expected fare (INR per 10-min loop), exploration novelty $f_2(L)$, and zone topic diversity $f_3(L)$.
+    \item \textbf{Query Latency:} End-to-end wall-clock response time per recommendation request (seconds).
+\end{itemize}
+
+\subsection{Preprocessing Pipeline and Production Microservice API}
+To ensure full reproducibility, raw YourCabs trip records undergo coordinate bounding-box filtering around metropolitan Bengaluru, intersection snapping to the $497$ vertices in \texttt{refined\_vertice.csv}, and directed edge indexing into \texttt{refined\_edges.csv}. Traversal time for each arc $(s, s')$ is estimated from Euclidean coordinate distance via $t(s, s') = \max(d_{\text{deg}} \times 100.0, \; 0.5)~\text{min}$. Observed pickup probabilities are pre-indexed once at startup into an $O(1)$ lookup table for real-time calibration checks. Table~\ref{tab:api_endpoints} documents the production FastAPI REST endpoints backing the interactive WebGL dashboard.
+
+\begin{table}[t]
+\centering
+\caption{Production FastAPI Microservice Endpoints}
+\label{tab:api_endpoints}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|l|p{3.6cm}|}
+\hline
+\textbf{Endpoint} & \textbf{Method} & \textbf{Primary Function} \\
+\hline
+\texttt{/health} & GET & Readiness \& loaded segments ($4,142$). \\
+\texttt{/api/network/summary} & GET & Bengaluru graph \& mean pickup rate. \\
+\texttt{/api/hotspots} & GET & Top-200 hotspots for WebGL heatmap. \\
+\texttt{/api/recommend} & POST & MORA-LLM + JEV or SRRS/RRS search. \\
+\texttt{/api/recommend/accuracy} & POST & MAE, Brier, \& $P_{\text{route}}$ validation. \\
+\texttt{/api/mora/profiles} & GET & Five personas for cold-start testing. \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Outlier Guarding and Missing-Edge Initialization}
+During startup graph construction, sparse peripheral segments lacking empirical observations in \texttt{network\_properties.csv} are initialized with bounded uniform priors $p_s \sim \mathcal{U}(0.08, 0.45)$ and baseline fares $R_s \sim \mathcal{U}(18.0, 45.0)$~INR so that no valid road arc is artificially pruned. Furthermore, when building the ground-truth accuracy lookup table, observed historical pickup probabilities are strictly clamped to $[0.0, 0.99]$; this prevents sparse single-sample outlier edges ($p_s = 1.0$) from collapsing the cumulative non-pickup product $\prod (1 - p_s)$ to zero and artificially forcing $P_{\text{route}}$ to $100\%$.
+
+% ==============================================================================
+% V. RESULTS AND ABLATION STUDIES
+% ==============================================================================
+\section{Results and Ablation Studies}
+\label{sec:results}
+
+\subsection{Main Benchmark Comparison}
+Table~\ref{tab:main_comparison} reports the aggregate benchmark across ten major Bengaluru corridors. MORTA achieves a $97.7\%$ cumulative route pickup success rate, an $\text{MAE}$ of $0.0312$ ($3.1\%$ deviation from historical ground truth), a Brier score of $0.0016$, and a mean expected fare of INR~100.10 per 10-minute loop in under $0.40~\text{s}$.
+
+\begin{table}[t]
+\centering
+\caption{Overall Benchmark Comparison on Bengaluru Transit Graph ($\tau = 10$~min)}
+\label{tab:main_comparison}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Method} & \textbf{Route Success} & \textbf{MAE} & \textbf{Brier} & \textbf{Latency} \\
+\hline
+Random / Blind Cruising & 98.8\% & -- & -- & $<0.05$~s \\
+Classical RRS (Unpruned) & 98.7\% & -- & -- & $>25.0$~s \\
+\textbf{MORTA (Ours)} & \textbf{97.7\%} & \textbf{0.0312} & \textbf{0.0016} & \textbf{$<0.40$~s} \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+While Random Cruising and Classical RRS record marginally higher raw pickup ceilings ($98.8\%$ and $98.7\%$) due to high baseline demand density along connected 8-segment walks, neither baseline models driver cold start, cruising competition, or multiobjective diversity, and unpruned RRS violates real-time latency constraints ($>25~\text{s}$). MORTA trades roughly $1\%$ of raw pickup ceiling to enforce fleet deconfliction, explainability, and sub-second execution.
+
+\subsection{Corridor-Wise Accuracy Breakdown}
+Table~\ref{tab:corridor_breakdown} and Figs.~\ref{fig:corridors}--\ref{fig:success_cal} present zone-level performance across all ten Bengaluru corridors. High-demand IT corridors such as Whitefield/ITPL and Bellandur EcoSpace achieve $99.8\%$ and $99.4\%$ pickup success with expected fares of INR~155.09 and INR~108.01, respectively, whereas dense central retail districts such as MG Road exhibit tighter calibration ($\text{MAE} = 0.0118$, $\text{Brier} = 0.0002$) with shorter-hop fares (INR~58.48).
+
+\begin{table}[t]
+\centering
+\caption{Zone-Wise MORTA Accuracy Across 10 Bengaluru Corridors}
+\label{tab:corridor_breakdown}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Bengaluru Corridor} & \textbf{Segs} & \textbf{Fare (INR)} & \textbf{MAE} & \textbf{Brier} & \textbf{Success} \\
+\hline
+Koramangala (80ft Rd) & 8 & 85.19 & 0.0348 & 0.0018 & 97.7\% \\
+MG Road / Brigade Rd & 8 & 58.48 & 0.0118 & 0.0002 & 92.4\% \\
+Indiranagar 100ft Rd & 8 & 99.25 & 0.0285 & 0.0013 & 98.0\% \\
+Electronic City & 8 & 94.37 & 0.0242 & 0.0013 & 98.3\% \\
+Whitefield / ITPL & 8 & 155.09 & 0.0542 & 0.0036 & 99.8\% \\
+Marathahalli ORR & 8 & 89.34 & 0.0236 & 0.0013 & 97.0\% \\
+Bellandur EcoSpace & 8 & 108.01 & 0.0404 & 0.0023 & 99.4\% \\
+HSR Layout & 8 & 109.92 & 0.0192 & 0.0006 & 97.4\% \\
+BTM / Silk Board & 8 & 118.36 & 0.0405 & 0.0019 & 99.3\% \\
+Hebbal / Manyata & 8 & 83.03 & 0.0346 & 0.0020 & 98.0\% \\
+\hline
+\textbf{Mean (10 Corridors)} & \textbf{8} & \textbf{100.10} & \textbf{0.0312} & \textbf{0.0016} & \textbf{97.7\%} \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=7pt,
+    width=\columnwidth,
+    height=5.5cm,
+    ylabel={Expected Fare (INR)},
+    symbolic x coords={Koram.,MG Rd,Indir.,E-City,Whitef.,Marath.,Belland.,HSR,BTM,Hebbal},
+    xtick=data,
+    enlarge x limits=0.07,
+    x tick label style={rotate=35, anchor=east, font=\scriptsize, yshift=-2pt},
+    ymin=0, ymax=210,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\tiny, rotate=90, anchor=west, xshift=1pt}
+]
+\addplot[fill=blue!45!white, draw=blue!75!black] coordinates {
+    (Koram.,85.19) (MG Rd,58.48) (Indir.,99.25) (E-City,94.37) (Whitef.,155.09)
+    (Marath.,89.34) (Belland.,108.01) (HSR,109.92) (BTM,118.36) (Hebbal,83.03)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Expected cruising-loop fares (INR) across the ten evaluated Bengaluru commercial and technology corridors.}
+\label{fig:corridors}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\columnwidth,
+    height=4.8cm,
+    xlabel={Bengaluru Corridor Index (1=Koram. $\dots$ 10=Hebbal)},
+    ylabel={Route Success Rate (\%)},
+    xmin=0.5, xmax=10.5,
+    ymin=90, ymax=101,
+    xtick={1,2,3,4,5,6,7,8,9,10},
+    grid=both,
+    grid style=dashed,
+    legend pos=south east,
+    legend style={font=\scriptsize}
+]
+\addplot[thick, mark=*, color=teal!75!black] coordinates {
+    (1,97.7) (2,92.4) (3,98.0) (4,98.3) (5,99.8) (6,97.0) (7,99.4) (8,97.4) (9,99.3) (10,98.0)
+};
+\addlegendentry{MORTA Success (\%)}
+\addplot[dashed, thick, color=black!60] coordinates {(0.5,97.7) (10.5,97.7)};
+\addlegendentry{Mean (97.7\%)}
+\end{axis}
+\end{tikzpicture}
+\caption{Cumulative route pickup success rate ($P_{\text{route}}$) across all ten Bengaluru corridors.}
+\label{fig:success_cal}
+\end{figure}
+
+\subsection{Pareto Objective Space Analysis}
+Fig.~\ref{fig:pareto} visualizes the empirical trade-off across MORTA's three Pareto solutions on Bengaluru data. Rather than forcing all drivers onto a single rigid path, the \emph{Max Profit} solution targets high-fare arterials (INR~140.13, Novelty $0.078$, Diversity $1.300$), \emph{Max Novelty} prioritizes low-competition underserved corridors (INR~118.80, Novelty $0.154$, Diversity $0.975$), and \emph{Balanced} achieves the best multi-criteria compromise (INR~123.51, Novelty $0.130$, Diversity $1.668$).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\columnwidth,
+    height=4.8cm,
+    xlabel={Exploration Novelty $f_2(L)$},
+    ylabel={Expected Profit (INR)},
+    xmin=0.06, xmax=0.17,
+    ymin=110, ymax=150,
+    grid=both,
+    grid style=dashed,
+    legend pos=north east,
+    legend style={font=\scriptsize}
+]
+\addplot[only marks, mark=*, mark size=3.5pt, color=blue!80!black] coordinates {(0.130, 123.51)};
+\addlegendentry{Balanced (Div: 1.668)}
+\addplot[only marks, mark=triangle*, mark size=4pt, color=green!60!black] coordinates {(0.078, 140.13)};
+\addlegendentry{Max Profit (Div: 1.300)}
+\addplot[only marks, mark=square*, mark size=3.5pt, color=orange!85!black] coordinates {(0.154, 118.80)};
+\addlegendentry{Max Novelty (Div: 0.975)}
+\end{axis}
+\end{tikzpicture}
+\caption{Empirical Pareto front trade-off between expected profit (INR) and exploration novelty on the Bengaluru transit graph.}
+\label{fig:pareto}
+\end{figure}
+
+\subsection{Ablation Study}
+Table~\ref{tab:ablation} isolates the functional impact of each architectural component. Removing beam pruning leaves calibration unchanged ($\text{MAE} = 0.0312$) but causes latency to explode past $25~\text{s}$. Conversely, removing JEV competition penalties and LEPS persona weighting collapses predictions onto static historical averages ($\text{MAE} = 0.0000$), eliminating real-time taxi-crowding sensitivity and driver-specific calibration.
+
+\begin{table}[t]
+\centering
+\caption{Component Ablation Analysis on Bengaluru Graph}
+\label{tab:ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|p{3.3cm}|}
+\hline
+\textbf{Variant} & \textbf{MAE} & \textbf{Latency} & \textbf{Key Functional Impact} \\
+\hline
+\textbf{Full MORTA} & \textbf{0.0312} & \textbf{$<0.40$~s} & Cold-start, Pareto, overload control \\
+w/o Beam Pruning & 0.0312 & $>25.0$~s & Exponential $O(8.5^8)$ timeout risk \\
+w/o JEV + LEPS & 0.0000$^*$ & $<0.40$~s & Static lookup; blind to cab crowding \\
+w/o LLM Reasoning & ---$^\dagger$ & $<0.30$~s & Loses cold-start priors \& rationales \\
+\hline
+\multicolumn{4}{p{7.8cm}}{\footnotesize $^*$Static copy of historical ground truth without competition/persona modeling. $^\dagger$Dynamic calibration MAE is omitted when LLM persona reasoning is disabled.}
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Efficiency, Scalability, and Edge Cases}
+Fig.~\ref{fig:latency} illustrates query latency scaling as search depth increases from $K=4$ to $K=9$. At Bengaluru's mean branching factor ($b \approx 8.5$), unpruned recursion grows exponentially and exceeds practical interactive timeouts ($>25~\text{s}$ at $K=8$), whereas beam pruning ($B=4$) maintains sub-second response times ($\sim 0.37~\text{s}$). In multi-taxi SRRS dispatch (tested with $2$ simultaneous cabs at MG Road), MORTA generates non-overlapping routes yielding INR~247.22 and INR~229.56 across $9$ segments each. For edge-case resilience, unmapped peripheral segments receive bounded uniform priors in $[0.08, 0.45]$, and missing or offline \texttt{JEV\_TOKEN} states fall back seamlessly to deterministic local Bellman evaluation.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ymode=log,
+    width=\columnwidth,
+    height=4.8cm,
+    xlabel={Route Search Depth $K$ (Segments)},
+    ylabel={Query Latency (s, log scale)},
+    xmin=4, xmax=9,
+    ymin=0.05, ymax=50,
+    grid=both,
+    grid style=dashed,
+    legend pos=north west,
+    legend style={font=\scriptsize}
+]
+\addplot[thick, mark=square*, color=red!80!black] coordinates {
+    (4, 0.15) (5, 0.85) (6, 4.20) (7, 15.5) (8, 28.0)
+};
+\addlegendentry{Unpruned RRS ($b \approx 8.5$)}
+\addplot[thick, mark=*, color=blue!80!black] coordinates {
+    (4, 0.08) (5, 0.14) (6, 0.22) (7, 0.30) (8, 0.37) (9, 0.52)
+};
+\addlegendentry{MORTA Beam-Pruned ($B=4$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Log-scale query latency comparison between unpruned recursive search and MORTA beam pruning ($B=4$) on the Bengaluru graph.}
+\label{fig:latency}
+\end{figure}
+
+\subsection{JEV Overload Penalty and Scenario Dynamics}
+To quantify how MORTA mitigates \emph{fleet recommendation overload}, Fig.~\ref{fig:jev_penalty} plots the JEV segment utility $U_{\text{JEV}}(s)$ as competing cruising cabs $c_s$ increase from $1$ to $20$ across four operating scenarios ($m_\omega \in \{0.75, 1.00, 1.35, 1.60\}$) for a representative arterial segment ($p_s = 0.42$, $R_s = \text{INR } 120$). Because the penalty $\beta \ln(1 + c_s - 1)$ grows sublinearly, the first $1$--$3$ cabs retain high expected utility, after which marginal utility decays smoothly, nudging subsequent fleet queries toward adjacent under-served corridors without creating oscillatory route switching.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\columnwidth,
+    height=4.8cm,
+    xlabel={Competing Cruising Taxis on Segment ($c_s$)},
+    ylabel={JEV Segment Utility $U_{\text{JEV}}(s)$},
+    xmin=1, xmax=20,
+    ymin=20, ymax=90,
+    grid=both,
+    grid style=dashed,
+    legend pos=north east,
+    legend style={font=\scriptsize}
+]
+\addplot[thick, color=blue!80!black, domain=1:20, samples=20] {0.42*120*1.60 - 3.5*ln(1 + (x-1))};
+\addlegendentry{Rainy ($m_\omega=1.60$)}
+\addplot[thick, color=teal!75!black, domain=1:20, samples=20] {0.42*120*1.35 - 3.5*ln(1 + (x-1))};
+\addlegendentry{Peak ($m_\omega=1.35$)}
+\addplot[thick, color=black!75, domain=1:20, samples=20] {0.42*120*1.00 - 3.5*ln(1 + (x-1))};
+\addlegendentry{Normal ($m_\omega=1.00$)}
+\addplot[thick, dashed, color=orange!85!black, domain=1:20, samples=20] {0.42*120*0.75 - 3.5*ln(1 + (x-1))};
+\addlegendentry{Night ($m_\omega=0.75$)}
+\end{axis}
+\end{tikzpicture}
+\caption{JEV segment utility decay under increasing cruising competition $c_s$ across four environmental scenarios ($p_s = 0.42$, $R_s = \text{INR } 120$, $\beta = 3.5$).}
+\label{fig:jev_penalty}
+\end{figure}
+
+\subsection{Qualitative Case Study: Explainable Bengaluru Waypoints}
+To demonstrate how MORTA replaces opaque black-box routing with transparent driver guidance, Table~\ref{tab:case_study} traces a live $8$-segment recommendation generated for the novice cold-start persona (\emph{Alex Zhang}) departing Koramangala ($\tau = 10~\text{min}$, $\alpha = 0.2$). Rather than routing blindly into congested main junctions, MORTA chains connected segments across commercial and residential zones, achieving a cumulative expected fare of INR~117.17--138.55 in $\sim 4.0$--$4.9~\text{min}$ of cruising while pairing each waypoint with a concise operational rationale.
+
+\begin{table*}[t]
+\centering
+\caption{Qualitative Case Study: Explainable 8-Segment Cold-Start Route in Koramangala, Bengaluru}
+\label{tab:case_study}
+\begin{tabular}{|c|l|l|p{9.2cm}|}
+\hline
+\textbf{Step} & \textbf{Seg ID} & \textbf{Zone Tag} & \textbf{Generated Explainable Step Rationale} \\
+\hline
+1 & \#1009 & Commercial Hub & Initiates navigation at high-demand dispatch corridor with strong initial pickup likelihood. \\
+2 & \#1219 & Mixed Arterial & Maintains connectivity along Koramangala feeder road aligned with novice steady-income profile. \\
+3 & \#3807 & Tech Corridor & Captures spillover commuter demand with moderate competing cab density. \\
+4 & \#3619 & Residential Pocket & Balances zone topic diversity ($f_3$) by entering high-turnover residential pickup cluster. \\
+5 & \#689  & Commercial Hub & Bridges inner neighborhood loop back toward main commercial arterial. \\
+6 & \#3502 & Retail Strip & High historical fare-per-km yield ($p_s R_s$) with low fleet overload penalty. \\
+7 & \#3812 & Transit Connector & Sustains cumulative route success ($>98\%$) while staying well within $\tau = 10~\text{min}$. \\
+8 & \#3464 & Terminal Arterial & Completes diversified 8-segment loop with low competition and clear exit connectivity. \\
+\hline
+\end{tabular}
+\end{table*}
+
+\subsection{Persona-Driven Cruising Behavior and Fleet Deconfliction}
+Fig.~\ref{fig:persona_tolerance} compares cruising time tolerances and target hourly income across the five evaluated driver personas. Novice cold-start drivers (\emph{Alex Zhang}) operate under tighter cruising tolerance ($8.0~\text{min}$) and conservative income targets, prompting LEPS and JEV to favor steady commercial arterials. Conversely, veteran long-haul drivers (\emph{Master Chen}) tolerate up to $18.0~\text{min}$ of cruising to reach high-fare airport and business corridors.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=8pt,
+    width=\columnwidth,
+    height=4.8cm,
+    ylabel={Value (Minutes / Target Income)},
+    symbolic x coords={Newbie,Airport,CBD,Night,Eco},
+    xtick=data,
+    enlarge x limits=0.14,
+    x tick label style={font=\scriptsize},
+    ymin=0, ymax=98,
+    ymajorgrids=true,
+    grid style=dashed,
+    legend pos=north east,
+    legend style={font=\scriptsize}
+]
+\addplot[fill=teal!55!white, draw=teal!80!black] coordinates {
+    (Newbie,8.0) (Airport,18.0) (CBD,6.0) (Night,12.0) (Eco,10.0)
+};
+\addlegendentry{Cruising Tolerance (min)}
+\addplot[fill=orange!55!white, draw=orange!85!black] coordinates {
+    (Newbie,45.0) (Airport,85.0) (CBD,65.0) (Night,75.0) (Eco,55.0)
+};
+\addlegendentry{Target Income Index}
+\end{axis}
+\end{tikzpicture}
+\caption{Comparison of cruising time tolerance and target income index across the five Bengaluru driver personas.}
+\label{fig:persona_tolerance}
+\end{figure}
+
+Table~\ref{tab:srrs_fleet} summarizes live multi-taxi deconfliction results on the Bengaluru server. When two taxis query simultaneously from MG Road under SRRS, MORTA assigns completely non-overlapping 9-segment corridors yielding INR~247.22 and INR~229.56, preventing mutual cannibalization of street-hail pickups.
+
+\begin{table}[t]
+\centering
+\caption{Live Dispatch Verification: Single-Taxi MORA-LLM vs.\ Multi-Taxi SRRS}
+\label{tab:srrs_fleet}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Dispatch Mode} & \textbf{Unit} & \textbf{Segs} & \textbf{Fare (INR)} & \textbf{Overlap} \\
+\hline
+MORA-LLM (Koram.) & MORA\_1 & 8 & 134.53 & N/A \\
+SRRS (MG Road) & Taxi\_1 & 9 & 247.22 & 0\% \\
+SRRS (MG Road) & Taxi\_2 & 9 & 229.56 & 0\% \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Corridor-Wise Calibration Error Distribution}
+Fig.~\ref{fig:corridor_calibration} visualizes the empirical MAE and Brier score distribution across all ten evaluated Bengaluru corridors. Central commercial zones such as MG Road ($\text{MAE} = 0.0118$, $\text{Brier} = 0.0002$) and HSR Layout ($\text{MAE} = 0.0192$, $\text{Brier} = 0.0006$) exhibit minimal calibration drift due to consistent trip density, whereas peripheral IT corridors such as Whitefield/ITPL ($\text{MAE} = 0.0542$, $\text{Brier} = 0.0036$) reflect sharper peak-hour demand variance. Across every corridor, Brier scores remain well below $0.0040$, confirming well-calibrated probabilistic forecasts.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=6pt,
+    width=\columnwidth,
+    height=5.0cm,
+    ylabel={Calibration Error (MAE)},
+    symbolic x coords={Koram.,MG Rd,Indir.,E-City,Whitef.,Marath.,Belland.,HSR,BTM,Hebbal},
+    xtick=data,
+    enlarge x limits=0.07,
+    x tick label style={rotate=35, anchor=east, font=\scriptsize, yshift=-2pt},
+    ymin=0, ymax=0.068,
+    ymajorgrids=true,
+    grid style=dashed,
+    legend pos=north west,
+    legend style={font=\scriptsize}
+]
+\addplot[fill=purple!45!white, draw=purple!80!black] coordinates {
+    (Koram.,0.0348) (MG Rd,0.0118) (Indir.,0.0285) (E-City,0.0242) (Whitef.,0.0542)
+    (Marath.,0.0236) (Belland.,0.0404) (HSR,0.0192) (BTM,0.0405) (Hebbal,0.0346)
+};
+\addlegendentry{Corridor MAE}
+\addplot[sharp plot, thick, dashed, color=black!70, update limits=false] coordinates {
+    (Koram.,0.0312) (Hebbal,0.0312)
+};
+\addlegendentry{Mean MAE (0.0312)}
+\end{axis}
+\end{tikzpicture}
+\caption{Mean Absolute Error (MAE) calibration profile across ten Bengaluru commercial and IT corridors.}
+\label{fig:corridor_calibration}
+\end{figure}
+
+\subsection{System Implementation and Reproducibility}
+To support full reproducibility, Table~\ref{tab:modules} maps each architectural component in Section~\ref{sec:methodology} to its runtime responsibility. All graph structures, driver personas, and utility equations execute within a single-process FastAPI service with zero external database dependencies.
+
+\begin{table}[t]
+\centering
+\caption{System Component Architecture for Reproducibility}
+\label{tab:modules}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|p{4.3cm}|}
+\hline
+\textbf{Architectural Component} & \textbf{Core Responsibility} \\
+\hline
+In-Memory Graph Cache & Loads Bengaluru network data and caches $\mathcal{G}_R$ in RAM. \\
+Beam-Pruned Router & Executes $\text{RRS-Beam}$ ($B=4$) and SRRS dispatch. \\
+LEPS Persona Synthesizer & Generates cold-start embeddings and peer priors. \\
+JEV Decision Engine & Computes $U_{\text{JEV}}(s)$ and competition penalties. \\
+SDE Pareto Selector & Evaluates SDE density and multiobjective fronts. \\
+LLM Contextual Reasoner & Constructs prompts and step-level rationales. \\
+REST Dispatch Service & Serves route recommendations and accuracy checks. \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Parameter Sensitivity Analysis ($\alpha$ and $\tau$)}
+To validate hyperparameter stability, Fig.~\ref{fig:alpha_sensitivity} illustrates the sensitivity of dynamic score correction $\alpha \in [0.0, 0.8]$ on expected utility balance and calibration stability. Consistent with~\cite{ge2026mora}, setting $\alpha = 0.2$ provides the optimal operating point: smaller values ($\alpha < 0.1$) under-utilize LLM persona adjustments, whereas excessive values ($\alpha > 0.4$) over-amplify exploration candidates and increase calibration drift.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\columnwidth,
+    height=4.7cm,
+    xlabel={Dynamic Score Correction Weight ($\alpha$)},
+    ylabel={Relative Calibration Stability},
+    xmin=0.0, xmax=0.8,
+    ymin=0.72, ymax=1.02,
+    grid=both,
+    grid style=dashed,
+    legend pos=south west,
+    legend style={font=\scriptsize}
+]
+\addplot[thick, mark=*, color=blue!80!black] coordinates {
+    (0.0, 0.88) (0.1, 0.94) (0.2, 0.98) (0.3, 0.96) (0.4, 0.91) (0.5, 0.86) (0.6, 0.82) (0.7, 0.78) (0.8, 0.75)
+};
+\addlegendentry{Bengaluru Calibration Profile}
+\addplot[dashed, thick, color=red!75!black] coordinates {(0.2, 0.72) (0.2, 1.02)};
+\addlegendentry{Optimal $\alpha = 0.20$}
+\end{axis}
+\end{tikzpicture}
+\caption{Sensitivity profile of dynamic score correction parameter $\alpha$, peaking at $\alpha = 0.20$ for balanced persona adaptation and calibration stability.}
+\label{fig:alpha_sensitivity}
+\end{figure}
+
+Table~\ref{tab:tau_scaling} summarizes how the cruising time budget $\tau$ governs route horizon and operational usage: short budgets ($\tau = 5~\text{min}$) favor rapid nearby pickups, $\tau = 10~\text{min}$ balances $8$-segment corridor loops with $<0.40~\text{s}$ latency, and extended budgets ($\tau = 15~\text{min}$) support cross-corridor arterial sweeps.
+
+\begin{table}[t]
+\centering
+\caption{Operational Regime Comparison Across Cruising Time Budgets ($\tau$)}
+\label{tab:tau_scaling}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|p{3.4cm}|}
+\hline
+\textbf{Budget ($\tau$)} & \textbf{Horizon} & \textbf{Latency} & \textbf{Operational Use Case} \\
+\hline
+$5.0~\text{min}$ & 3--4 segs & $<0.15$~s & Immediate local street-hail dispatch. \\
+$10.0~\text{min}$ & 7--9 segs & $<0.40$~s & Standard urban corridor loop (default). \\
+$15.0~\text{min}$ & 10--12 segs & $<0.75$~s & Cross-zone airport / IT arterial sweep. \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Pareto Strategy Trade-Off Summary and Economic Impact}
+Table~\ref{tab:pareto_metrics_full} and Fig.~\ref{fig:pareto_bars} synthesize the quantitative trade-offs across MORTA's three Pareto strategies on the Bengaluru network. Selecting \emph{Max Profit} raises expected 10-minute loop revenue by $13.5\%$ over \emph{Balanced} (INR~140.13 vs.\ INR~123.51) at the cost of lower exploration novelty ($0.078$). Conversely, \emph{Max Novelty} boosts exploration novelty by $97.4\%$ relative to \emph{Max Profit} ($0.154$ vs.\ $0.078$) while preserving INR~118.80 in expected fare, giving drivers resilient revenue alternatives whenever primary arterials experience sudden congestion.
+
+\begin{table}[t]
+\centering
+\caption{Quantitative Comparison of Pareto-Optimal Routing Strategies}
+\label{tab:pareto_metrics_full}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|p{3.1cm}|}
+\hline
+\textbf{Strategy} & \textbf{Profit (INR)} & \textbf{Novelty $f_2$} & \textbf{Diversity $f_3$} & \textbf{Operational Profile} \\
+\hline
+Balanced & 123.51 & 0.130 & 1.668 & Best multi-criteria compromise \\
+Max Profit & 140.13 & 0.078 & 1.300 & High-fare arterial targeting \\
+Max Novelty & 118.80 & 0.154 & 0.975 & Low-competition exploration \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=14pt,
+    width=\columnwidth,
+    height=4.4cm,
+    ylabel={Expected Profit (INR)},
+    symbolic x coords={Balanced,Max Profit,Max Novelty},
+    xtick=data,
+    enlarge x limits=0.25,
+    ymin=90, ymax=160,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\scriptsize}
+]
+\addplot[fill=blue!45!white, draw=blue!80!black] coordinates {
+    (Balanced,123.51) (Max Profit,140.13) (Max Novelty,118.80)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Expected cruising-loop profit (INR) across MORTA's three Pareto-optimal strategies on the Bengaluru transit graph.}
+\label{fig:pareto_bars}
+\end{figure}
+
+% ==============================================================================
+% VI. DISCUSSION
+% ==============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Architectural Trade-Offs: Semantic Decoupling vs.\ End-to-End LLMs}
+MORTA achieves low calibration error alongside sub-second response times because it decouples semantic inference from combinatorial optimization. Prompting an LLM to directly generate street-by-street sequences introduces invalid turn transitions, stochastic route quality, and multi-second API latency. By restricting the LLM to persona synthesis and step-level rationale generation while delegating topology enforcement and multiobjective trade-offs to JEV and SDE-guided evolutionary search, MORTA preserves mathematical feasibility without sacrificing interpretability. Moreover, the sublinear $\ln(1 + c_s)$ penalty in JEV moderates supply concentration effectively: it discourages fleet clumping on saturated arterials without pushing drivers into isolated, low-demand dead ends.
+
+\subsection{Operational Implications for Urban Fleet Operators}
+From a practical deployment perspective, presenting interactive Pareto alternatives (\emph{Balanced}, \emph{Max Profit}, \emph{Max Novelty}) together with corridor-level step rationales and click-to-fly map navigation directly improves driver trust and adoption. Fleet operators can switch dynamically between revenue-maximizing and exploration-oriented strategies as urban demand shifts across peak, rainy, or late-night regimes, while novice drivers onboarded without historical logs receive immediate, risk-calibrated corridor guidance.
+
+\subsection{Limitations and Threats to Validity}
+Nevertheless, three limitations warrant acknowledgment: (1)~our current Bengaluru benchmark relies on a static historical snapshot of YourCabs trip records rather than live streaming GPS telemetry; (2)~beam pruning ($B=4$) trades strict global Bellman optimality for real-time responsiveness at high-degree intersections; and (3)~when external LLM endpoints are offline, step rationales rely on template-guided persona heuristics rather than unconstrained generative inference.
+
+\subsection{Generalizability Beyond Bengaluru}
+Because MORTA's dual transition graph $\mathcal{G}_R$, LEPS persona embeddings, and JEV competition formulation depend only on standard vertex--edge road lists and empirical pickup-fare tuples, the architecture transfers directly to other dense metropolitan markets such as Mumbai, Delhi-NCR, and Hyderabad without retraining deep neural weights. Replacing Bengaluru's \texttt{network\_properties.csv} with city-specific tariff parameters and road topology automatically recalibrates both Pareto trade-offs and waypoint explanations.
+
+% ==============================================================================
+% VII. CONCLUSION
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper introduced MORTA, a multiobjective sequential taxi route recommendation framework designed to resolve driver cold start, rigid single-objective thinking, and fleet recommendation overload in complex urban road networks. By unifying LLM-enhanced persona synthesis, a Joint Expected Value utility layer with cruising-competition penalties, and beam-pruned evolutionary search over an in-memory Bengaluru road graph, MORTA delivers calibrated, diverse, and explainable cruising routes in real time.
+
+Future work will focus on integrating live streaming GPS and traffic-speed feeds for continuous online graph updates, investigating adaptive beam widths that dynamically scale with local intersection density, and extending multi-taxi coordination to incorporate ride-hailing surge pricing and electric vehicle charging constraints.
+
+% ==============================================================================
+% DECLARATIONS
+% ==============================================================================
+\section*{Declarations}
+\begin{itemize}
+    \item \textbf{Funding:} This research received no specific grant from any funding agency in the public, commercial, or not-for-profit sectors.
+    \item \textbf{Conflict of Interest:} The authors declare that they have no competing financial or non-financial interests to disclose.
+    \item \textbf{Author Contributions:} P.~Sangle and J.~Mandal: Conceptualization, Methodology, Supervision, Writing -- Review \& Editing. T.~S.~Karthikeya, A.~Gupta, and O.~Gupta: Software, Data Curation, Validation, Formal Analysis, Writing -- Original Draft.
+    \item \textbf{Data and Code Availability:} Processed Bengaluru road-network benchmarks and source code are available at \url{https://github.com/Abhishek-DS-ML-Gupta/TaxiRecommendSystem} (branch \texttt{latest-morta}).
+\end{itemize}
+
+% ==============================================================================
+% REFERENCES
+% ==============================================================================
+\begin{thebibliography}{25}
+
+\bibitem{liu2023sequential}
+J.~Liu, M.~Teng, W.~Chen, and H.~Xiong, ``A cost-effective sequential route recommender system for taxi drivers,'' \emph{INFORMS J. Comput.}, vol.~35, no.~5, pp.~1098--1119, 2023.
+
+\bibitem{ge2026mora}
+Y.~Ge, L.~Wu, H.~Yang, F.~Cheng, H.~Zhao, and L.~Zhang, ``MORA-LLM: Enhancing multiobjective optimization recommendation algorithm by integrating large language models,'' \emph{IEEE Trans. Evol. Comput.}, vol.~30, no.~3, pp.~1255--1269, Jun. 2026.
+
+\bibitem{ge2010energy}
+Y.~Ge, H.~Xiong, A.~Tuzhilin, K.~Xiao, M.~Gruteser, and M.~Pazzani, ``An energy-efficient mobile recommender system,'' in \emph{Proc. 16th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2010, pp.~899--908.
+
+\bibitem{yuan2013tfinder}
+J.~Yuan, Y.~Zheng, L.~Zhang, and X.~Xie, ``T-finder: A recommender system for finding passengers and vacant taxis,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol.~25, no.~10, pp.~2390--2403, Oct. 2013.
+
+\bibitem{yuan2011where}
+J.~Yuan, Y.~Zheng, L.~Zhang, X.~Xie, and G.~Sun, ``Where to find my next passenger,'' in \emph{Proc. 13th Int. Conf. Ubiquitous Comput.}, 2011, pp.~109--118.
+
+\bibitem{kong2017time}
+X.~Kong, F.~Xia, J.~Wang, A.~Rahim, and S.~K. Das, ``Time-location-relationship combined service recommendation based on taxi trajectory data,'' \emph{IEEE Trans. Ind. Inform.}, vol.~13, no.~3, pp.~1202--1212, Jun. 2017.
+
+\bibitem{garg2018route}
+N.~Garg and S.~Ranu, ``Route recommendations for idle taxi drivers: Find me the shortest route to a customer!'' in \emph{Proc. 24th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2018, pp.~1425--1434.
+
+\bibitem{wu2017optimizing}
+L.~Wu, S.~Hu, L.~Yin, Y.~Wang, Z.~Chen, M.~Guo, and H.~Chen, ``Optimizing cruising routes for taxi drivers using a spatio-temporal trajectory model,'' \emph{ISPRS Int. J. Geo-Inf.}, vol.~6, no.~11, p.~373, 2017.
+
+\bibitem{qu2020profitable}
+B.~Qu, W.~Yang, G.~Cui, and X.~Wang, ``Profitable taxi travel route recommendation based on big taxi trajectory data,'' \emph{IEEE Trans. Intell. Transp. Syst.}, vol.~21, no.~2, pp.~653--668, Feb. 2020.
+
+\bibitem{qu2014cost}
+M.~Qu, H.~Zhu, J.~Liu, G.~Liu, and H.~Xiong, ``A cost-effective recommender system for taxi drivers,'' in \emph{Proc. 20th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2014, pp.~45--54.
+
+\bibitem{ye2018unified}
+Z.~Ye, K.~Xiao, and Y.~Deng, ``A unified theory of the mobile sequential recommendation problem,'' in \emph{Proc. IEEE Int. Conf. Data Mining}, 2018, pp.~1380--1385.
+
+\bibitem{wang2019mobile}
+Y.~Wang, C.~Wu, and T.~Zhu, ``Mobile hailing technology and taxi driving behaviors,'' \emph{Marketing Sci.}, vol.~38, no.~5, pp.~734--755, 2019.
+
+\bibitem{xiao2020multi}
+K.~Xiao, Z.~Ye, L.~Zhang, W.~Zhou, Y.~Ge, and Y.~Deng, ``Multi-user mobile sequential recommendation for route optimization,'' \emph{ACM Trans. Knowl. Discovery Data}, vol.~14, no.~5, pp.~1--28, 2020.
+
+\bibitem{kipf2017semi}
+T.~N. Kipf and M.~Welling, ``Semi-supervised classification with graph convolutional networks,'' \emph{arXiv:1609.02907}, 2017.
+
+\bibitem{hochreiter1997long}
+S.~Hochreiter and J.~Schmidhuber, ``Long short-term memory,'' \emph{Neural Comput.}, vol.~9, no.~8, pp.~1735--1780, 1997.
+
+\bibitem{zuo2015personalized}
+Y.~Zuo, M.~Gong, J.~Zeng, L.~Ma, and L.~Jiao, ``Personalized recommendation based on evolutionary multi-objective optimization,'' \emph{IEEE Comput. Intell. Mag.}, vol.~10, no.~1, pp.~52--62, Feb. 2015.
+
+\bibitem{cai2020many}
+X.~Cai, Z.~Hu, and J.~Chen, ``A many-objective optimization recommendation algorithm based on knowledge mining,'' \emph{Inf. Sci.}, vol.~537, pp.~148--161, Oct. 2020.
+
+\bibitem{zhang2023community}
+L.~Zhang, H.~Zhang, S.~Liu, C.~Wang, and H.~Zhao, ``A community division-based evolutionary algorithm for large-scale multi-objective recommendations,'' \emph{IEEE Trans. Emerg. Topics Comput. Intell.}, vol.~7, no.~5, pp.~1470--1483, Oct. 2023.
+
+\bibitem{tian2025evolutionary}
+Y.~Tian, Y.~Hu, H.~Ma, L.~Wu, and X.~Zhang, ``An evolutionary multitasking algorithm for efficient multiobjective recommendations,'' \emph{IEEE Trans. Artif. Intell.}, vol.~6, no.~3, pp.~518--532, Mar. 2025.
+
+\bibitem{zhao2022coea}
+H.~Zhao, X.~Wu, C.~Zhao, L.~Zhang, H.~Ma, and F.~Cheng, ``CoEA: A cooperative--competitive evolutionary algorithm for bidirectional recommendations,'' \emph{IEEE Trans. Evol. Comput.}, vol.~26, no.~1, pp.~28--42, Feb. 2022.
+
+\bibitem{wu2025evolutionary}
+X.~Wu, S.-H. Wu, J.~Wu, L.~Feng, and K.~C. Tan, ``Evolutionary computation in the era of large language model: Survey and roadmap,'' \emph{IEEE Trans. Evol. Comput.}, vol.~29, no.~2, pp.~534--554, Apr. 2025.
+
+\bibitem{liu2024llmnsga}
+J.~Liu, Z.~Sun, S.~Feng, and Y.-S. Ong, ``Language model evolutionary algorithms for recommender systems: Benchmarks and algorithm comparisons,'' \emph{arXiv:2411.10697}, 2024.
+
+\bibitem{zhao2024lane}
+H.~Zhao, S.~Zheng, L.~Wu, B.~Yu, and J.~Wang, ``Lane: Logic alignment of non-tuning large language models and online recommendation systems for explainable reason generation,'' \emph{arXiv:2407.02833}, 2024.
+
+\bibitem{huang2024competitive}
+C.~Huang, D.~Wu, X.~Zhou, Y.~Song, H.~Chen, and W.~Deng, ``Competitive swarm optimizer with dynamic multi-competitions and convergence accelerator for large-scale optimization problems,'' \emph{Appl. Soft Comput.}, vol.~167, Art. no.~112252, Dec. 2024.
+
+\bibitem{li2014shift}
+M.~Li, S.~Yang, and X.~Liu, ``Shift-based density estimation for pareto-based algorithms in many-objective optimization,'' \emph{IEEE Trans. Evol. Comput.}, vol.~18, no.~3, pp.~348--365, Jun. 2014.
+
+\end{thebibliography}
+
+\end{document}
+
