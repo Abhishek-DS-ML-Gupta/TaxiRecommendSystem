@@ -224,8 +224,34 @@
     }
 
     /* ══════════════════════════════════════════════════════════════
-       RESPONSIVE & MOBILE BOTTOM SHEET STYLES
+       GOOGLE MAPS STYLE NAVIGATION & RESPONSIVE STYLES
     ══════════════════════════════════════════════════════════════ */
+    .gmaps-nav-banner {
+      background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+      color: #ffffff;
+      box-shadow: 0 12px 32px -6px rgba(6, 95, 70, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .gmaps-bottom-bar {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.12);
+      border-top: 1px solid rgba(226, 232, 240, 0.9);
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .touch-btn {
+      min-height: 44px;
+    }
+
+    /* Collapsible advanced options */
+    #advanced-options-body {
+      transition: max-height 0.3s ease, opacity 0.25s ease;
+    }
+
     /* Collapsed panel state for tablet and desktop */
     .panel-collapsed {
       transform: translateX(-120%) !important;
@@ -243,14 +269,14 @@
         width: 100vw !important;
         max-width: 100vw !important;
         height: auto !important;
-        max-height: 82vh !important;
-        border-radius: 2rem 2rem 0 0 !important;
+        max-height: 78vh !important;
+        border-radius: 1.5rem 1.5rem 0 0 !important;
         border-left: none !important;
         border-right: none !important;
         border-bottom: none !important;
         z-index: 35 !important;
-        transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease !important;
-        box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.12) !important;
+        transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease !important;
+        box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.14) !important;
       }
 
       .mobile-sheet.sheet-closed {
@@ -271,46 +297,53 @@
       }
 
       #right-panel .flex-1 {
-        padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+        padding-bottom: calc(5.25rem + env(safe-area-inset-bottom)) !important;
       }
 
       /* Compact top bar padding */
       header {
-        padding-left: 0.75rem !important;
-        padding-right: 0.75rem !important;
+        padding-left: 0.65rem !important;
+        padding-right: 0.65rem !important;
       }
 
       #search-input {
-        font-size: 11px !important;
-        padding-top: 0.5rem !important;
-        padding-bottom: 0.5rem !important;
+        font-size: 13px !important;
+        padding-top: 0.625rem !important;
+        padding-bottom: 0.625rem !important;
       }
 
       /* Map layer controls above mobile dock */
       #map-layer-controls {
+        left: 0.65rem !important;
+        bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
+      }
+
+      #toast-container {
+        bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
         left: 0.75rem !important;
-        bottom: 4.75rem !important;
+        right: 0.75rem !important;
       }
     }
 
     @media (min-width: 768px) and (max-width: 1024px) {
       /* Tablet adjustments */
       #left-panel {
-        width: 310px !important;
-        left: 0.85rem !important;
-        top: 4.8rem !important;
-        bottom: 1.25rem !important;
+        width: 300px !important;
+        left: 0.75rem !important;
+        top: 4.75rem !important;
+        bottom: 1rem !important;
         transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease !important;
       }
       #right-panel {
-        width: 330px !important;
-        right: 0.85rem !important;
-        top: 4.8rem !important;
-        bottom: 1.25rem !important;
+        width: 325px !important;
+        right: 0.75rem !important;
+        top: 4.75rem !important;
+        bottom: 1rem !important;
       }
       #map-layer-controls {
-        left: 330px !important;
-        bottom: 1.25rem !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        bottom: 1rem !important;
       }
     }
   </style>
@@ -363,20 +396,84 @@
       </div>
     </div>
 
-    <!-- Right Status Badges -->
+      <!-- Right Status Badges -->
     <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
       <!-- Demo Mode Badge -->
       <div id="status-badge" class="px-2.5 md:px-3 py-1.5 rounded-full glass-panel text-[10px] md:text-[11px] font-bold text-slate-600 flex items-center gap-1.5 shadow-sm transition">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span id="status-text" class="hidden sm:inline">Backend Connected</span>
+        <span id="status-text" class="hidden sm:inline">Live</span>
       </div>
 
+      <!-- Use My GPS Button -->
+      <button id="btn-gps" title="Use My Current GPS Location" class="w-10 h-10 md:w-9 md:h-9 rounded-full glass-panel flex items-center justify-center text-emerald-600 hover:bg-emerald-50 hover:scale-105 transition shadow-sm" aria-label="Use My GPS">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+      </button>
+
       <!-- Reset / Center View Button -->
-      <button id="btn-recenter" title="Recenter Map" class="w-8 h-8 md:w-9 md:h-9 rounded-full glass-panel flex items-center justify-center text-slate-600 hover:text-brand hover:scale-105 transition shadow-sm">
+      <button id="btn-recenter" title="Recenter Map on Bengaluru" class="w-10 h-10 md:w-9 md:h-9 rounded-full glass-panel flex items-center justify-center text-slate-600 hover:text-brand hover:scale-105 transition shadow-sm" aria-label="Recenter Map">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
       </button>
     </div>
   </header>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       2B. GOOGLE MAPS-STYLE TURN-BY-TURN NAVIGATION BANNER
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="gmaps-nav-banner" class="hidden fixed top-3 left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[min(92vw,540px)] z-50 rounded-2xl gmaps-nav-banner overflow-hidden pointer-events-auto">
+    <div class="p-3.5 md:p-4 flex items-center gap-3.5">
+      <!-- Maneuver Arrow Icon Box -->
+      <div id="nav-maneuver-icon" class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+        <svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+      </div>
+      <!-- Main Instruction Text -->
+      <div class="flex-1 min-w-0">
+        <div class="flex items-baseline gap-2">
+          <span id="nav-step-distance" class="text-xl md:text-2xl font-extrabold tracking-tight leading-none">250 m</span>
+          <span id="nav-step-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">Step 1/8</span>
+        </div>
+        <div id="nav-step-instruction" class="text-sm md:text-base font-bold leading-snug mt-1 truncate">Head northeast toward Koramangala</div>
+        <div id="nav-step-sub" class="text-[11px] md:text-xs text-emerald-100 font-medium mt-0.5 truncate">Pickup chance 58% · Est. fare ₹34</div>
+      </div>
+      <!-- Voice Toggle -->
+      <button id="btn-nav-voice" title="Toggle Voice Guidance" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition" aria-label="Toggle voice guidance">
+        <svg id="nav-voice-icon-on" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="nav-voice-icon-off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+    </div>
+    <!-- Progress Bar -->
+    <div class="w-full h-1 bg-black/15">
+      <div id="nav-progress-bar" class="h-full bg-white/90 transition-all duration-300" style="width: 12%"></div>
+    </div>
+  </div>
+
+  <!-- GOOGLE MAPS-STYLE BOTTOM NAVIGATION CONTROL BAR -->
+  <div id="gmaps-nav-bottom" class="hidden fixed left-0 right-0 bottom-0 md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-5 md:w-[min(92vw,540px)] md:rounded-2xl z-50 gmaps-bottom-bar px-4 pt-3 pointer-events-auto">
+    <div class="flex items-center justify-between gap-2">
+      <!-- ETA & Total Distance Summary -->
+      <div class="min-w-0">
+        <div class="flex items-baseline gap-1.5">
+          <span id="nav-eta-min" class="text-lg md:text-xl font-extrabold text-emerald-700">9 min</span>
+          <span class="text-xs font-bold text-slate-400">·</span>
+          <span id="nav-total-dist" class="text-sm font-bold text-slate-700">2.8 km</span>
+        </div>
+        <div id="nav-total-fare" class="text-[11px] font-semibold text-slate-500">Est. fare ₹112 · High pickup zone</div>
+      </div>
+
+      <!-- Prev / Next / Exit -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-nav-prev" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition disabled:opacity-40" title="Previous step" aria-label="Previous step">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="btn-nav-next" class="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm transition" title="Next turn" aria-label="Next step">
+          <span>Next</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button id="btn-nav-exit" class="w-10 h-10 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition" title="Exit Navigation" aria-label="Exit Navigation">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Floating Button to Re-open Controls when minimized (Tablet & Desktop) -->
   <button
@@ -413,177 +510,191 @@
       </div>
     </div>
 
-    <!-- Scrollable Form Body -->
-    <div class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+    <!-- Scrollable Form Body (Simple Driver-First Layout) -->
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-5 space-y-4">
 
-      <!-- Section: Algorithm Selection -->
-      <div>
-        <label class="block text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">Algorithm</label>
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/50" id="algo-selector">
-          <button data-algo="rrs" class="algo-pill py-2 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900 transition">
-            RRS
-          </button>
-          <button data-algo="srrs" class="algo-pill py-2 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900 transition">
-            SRRS
-          </button>
-          <button data-algo="mora_llm" class="algo-pill active py-2 text-xs font-bold rounded-xl bg-brand text-white shadow-sm transition">
-            MORA-LLM
-          </button>
-        </div>
-      </div>
-
-      <!-- Section: Driver Persona Cards (Shown ONLY for MORA-LLM) -->
-      <div id="persona-section" class="space-y-1.5 transition-all">
+      <!-- Section: Start Position & Hotspot Quick Picks (FIRST for drivers!) -->
+      <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Driver Profile</label>
-        </div>
-        <div class="space-y-1.5 max-h-48 overflow-y-auto custom-scrollbar pr-0.5" id="persona-cards-container">
-          <!-- Persona Card 1: Alex Zhang -->
-          <div data-persona="alex_zhang" class="persona-card active p-2.5 rounded-2xl border cursor-pointer border-brand bg-brand-light/40 transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                </div>
-                <span class="text-xs font-bold text-slate-800">Alex Zhang</span>
-              </div>
-              <span class="text-[9px] font-semibold px-2 py-0.5 rounded-md bg-blue-100/70 text-blue-700">New Driver</span>
-            </div>
-          </div>
-
-          <!-- Persona Card 2: Master Wang -->
-          <div data-persona="master_wang" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
-                </div>
-                <span class="text-xs font-bold text-slate-800">Master Wang</span>
-              </div>
-              <span class="text-[9px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">Veteran</span>
-            </div>
-          </div>
-
-          <!-- Persona Card 3: Sarah Liu -->
-          <div data-persona="sarah_liu" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                </div>
-                <span class="text-xs font-bold text-slate-800">Sarah Liu</span>
-              </div>
-              <span class="text-[9px] font-semibold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">Night Shift</span>
-            </div>
-          </div>
-
-          <!-- Persona Card 4: Li Na -->
-          <div data-persona="li_na" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-                </div>
-                <span class="text-xs font-bold text-slate-800">Li Na</span>
-              </div>
-              <span class="text-[9px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">Airport Express</span>
-            </div>
-          </div>
-
-          <!-- Persona Card 5: Chen Wei -->
-          <div data-persona="chen_wei" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                </div>
-                <span class="text-xs font-bold text-slate-800">Chen Wei</span>
-              </div>
-              <span class="text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Eco Explorer</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section: Number of Taxis Stepper (Shown ONLY for SRRS) -->
-      <div id="srrs-taxis-section" class="hidden space-y-1.5">
-        <label class="block text-[10px] uppercase font-bold tracking-wider text-slate-400">Fleet Size</label>
-        <div class="flex items-center justify-between p-2 rounded-2xl bg-white/80 border border-slate-200/80">
-          <span class="text-xs font-bold text-slate-700 ml-2">Number of Taxis</span>
-          <div class="flex items-center gap-2">
-            <button id="taxi-dec-btn" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600 transition">-</button>
-            <span id="taxi-count-val" class="w-6 text-center text-xs font-black text-brand">2</span>
-            <button id="taxi-inc-btn" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600 transition">+</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section: Start Position & Hotspot Quick Picks -->
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between">
-          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Start Position</label>
+          <label class="text-[11px] uppercase font-bold tracking-wider text-slate-500">Pickup Area</label>
           <span id="coord-display" class="text-[10px] font-mono font-bold text-brand bg-brand-light px-2 py-0.5 rounded-md">
             12.9352, 77.6245
           </span>
         </div>
 
-        <!-- Quick Pick Chips -->
+        <!-- Quick Pick Chips (Large touch targets for drivers) -->
         <div class="flex flex-wrap gap-1.5 pt-0.5" id="quick-picks-container">
-          <button data-lat="12.9352" data-lon="77.6245" class="quick-chip px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-white/90 border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
+          <button data-lat="12.9352" data-lon="77.6245" class="quick-chip px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
             Koramangala
           </button>
-          <button data-lat="12.9716" data-lon="77.5946" class="quick-chip px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-white/90 border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
+          <button data-lat="12.9716" data-lon="77.5946" class="quick-chip px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
             MG Road / CBD
           </button>
-          <button data-lat="12.9784" data-lon="77.6408" class="quick-chip px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-white/90 border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
+          <button data-lat="12.9784" data-lon="77.6408" class="quick-chip px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
             Indiranagar
           </button>
-          <button data-lat="12.8452" data-lon="77.6602" class="quick-chip px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-white/90 border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
+          <button data-lat="12.8452" data-lon="77.6602" class="quick-chip px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
             Electronic City
           </button>
-          <button data-lat="12.9698" data-lon="77.7499" class="quick-chip px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-white/90 border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
+          <button data-lat="12.9698" data-lon="77.7499" class="quick-chip px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition shadow-2xs">
             Whitefield
           </button>
         </div>
+        <p class="text-[11px] text-slate-400 font-medium">Tap a hotspot, search above, or tap directly on the map.</p>
       </div>
 
-      <!-- Section: Sliders (Density Weight & Tau) -->
-      <div class="space-y-3 pt-1">
-        <!-- Density Weight Slider -->
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Density Weight</span>
-            <span id="alpha-val" class="text-xs font-black text-slate-800">0.20</span>
-          </div>
-          <input id="alpha-slider" type="range" min="0.0" max="1.0" step="0.05" value="0.20" class="w-full" />
-        </div>
-
-        <!-- Tau Time Limit Slider -->
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Time Budget</span>
-            <span id="tau-val" class="text-xs font-black text-slate-800">10 min</span>
-          </div>
-          <input id="tau-slider" type="range" min="5" max="30" step="1" value="10" class="w-full" />
-        </div>
-      </div>
-
-      <!-- Section: Scenario Modifier Pills -->
+      <!-- Simple Scenario Pills (Quick weather/traffic toggle for drivers) -->
       <div>
-        <label class="block text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">Scenario</label>
+        <label class="block text-[11px] uppercase font-bold tracking-wider text-slate-500 mb-1.5">Traffic / Weather</label>
         <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100/80 border border-slate-200/50" id="scenario-selector">
-          <button data-scenario="normal" class="scenario-pill active py-1.5 px-1 text-center rounded-xl text-[10px] font-bold bg-white text-slate-800 shadow-2xs transition">
-            Normal <span class="block text-[8px] font-normal text-slate-400">×1.0</span>
+          <button data-scenario="normal" class="scenario-pill active py-2 px-1 text-center rounded-xl text-[11px] font-bold bg-white text-slate-800 shadow-2xs transition">
+            Normal <span class="block text-[9px] font-normal text-slate-400">×1.0</span>
           </button>
-          <button data-scenario="peak" class="scenario-pill py-1.5 px-1 text-center rounded-xl text-[10px] font-bold text-slate-600 hover:text-slate-900 transition">
-            Peak <span class="block text-[8px] font-normal text-emerald-500">×1.4</span>
+          <button data-scenario="peak" class="scenario-pill py-2 px-1 text-center rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">
+            Peak <span class="block text-[9px] font-normal text-emerald-500">×1.4</span>
           </button>
-          <button data-scenario="rainy" class="scenario-pill py-1.5 px-1 text-center rounded-xl text-[10px] font-bold text-slate-600 hover:text-slate-900 transition">
-            Rainy <span class="block text-[8px] font-normal text-blue-500">×1.6</span>
+          <button data-scenario="rainy" class="scenario-pill py-2 px-1 text-center rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">
+            Rainy <span class="block text-[9px] font-normal text-blue-500">×1.6</span>
           </button>
-          <button data-scenario="night" class="scenario-pill py-1.5 px-1 text-center rounded-xl text-[10px] font-bold text-slate-600 hover:text-slate-900 transition">
-            Night <span class="block text-[8px] font-normal text-purple-400">×0.6</span>
+          <button data-scenario="night" class="scenario-pill py-2 px-1 text-center rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">
+            Night <span class="block text-[9px] font-normal text-purple-400">×0.6</span>
           </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Advanced Options Toggle (Keeps UI simple for taxi drivers!) -->
+      <div class="rounded-2xl border border-slate-200/80 bg-white/60 overflow-hidden">
+        <button id="toggle-advanced-btn" type="button" class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-slate-600 hover:text-brand transition">
+          <span class="flex items-center gap-2">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>More Options (Mode &amp; Budget)</span>
+          </span>
+          <svg id="toggle-advanced-chevron" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <div id="advanced-options-body" class="hidden px-3.5 pb-3.5 pt-1 space-y-3.5 border-t border-slate-100">
+          <!-- Section: Algorithm Selection -->
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">Algorithm</label>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/50" id="algo-selector">
+              <button data-algo="rrs" class="algo-pill py-2 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900 transition">
+                RRS
+              </button>
+              <button data-algo="srrs" class="algo-pill py-2 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900 transition">
+                SRRS
+              </button>
+              <button data-algo="mora_llm" class="algo-pill active py-2 text-xs font-bold rounded-xl bg-brand text-white shadow-sm transition">
+                MORA-LLM
+              </button>
+            </div>
+          </div>
+
+          <!-- Section: Driver Persona Cards (Shown ONLY for MORA-LLM) -->
+          <div id="persona-section" class="space-y-1.5 transition-all">
+            <div class="flex items-center justify-between">
+              <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Driver Profile</label>
+            </div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-0.5" id="persona-cards-container">
+              <!-- Persona Card 1: Alex Zhang -->
+              <div data-persona="alex_zhang" class="persona-card active p-2.5 rounded-2xl border cursor-pointer border-brand bg-brand-light/40 transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-800">Alex Zhang</span>
+                  </div>
+                  <span class="text-[9px] font-semibold px-2 py-0.5 rounded-md bg-blue-100/70 text-blue-700">New Driver</span>
+                </div>
+              </div>
+
+              <!-- Persona Card 2: Master Wang -->
+              <div data-persona="master_wang" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-800">Master Wang</span>
+                  </div>
+                  <span class="text-[9px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">Veteran</span>
+                </div>
+              </div>
+
+              <!-- Persona Card 3: Sarah Liu -->
+              <div data-persona="sarah_liu" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-800">Sarah Liu</span>
+                  </div>
+                  <span class="text-[9px] font-semibold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">Night Shift</span>
+                </div>
+              </div>
+
+              <!-- Persona Card 4: Li Na -->
+              <div data-persona="li_na" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-800">Li Na</span>
+                  </div>
+                  <span class="text-[9px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">Airport Express</span>
+                </div>
+              </div>
+
+              <!-- Persona Card 5: Chen Wei -->
+              <div data-persona="chen_wei" class="persona-card p-2.5 rounded-2xl border cursor-pointer border-slate-200/80 bg-white/70 hover:bg-white transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-800">Chen Wei</span>
+                  </div>
+                  <span class="text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Eco Explorer</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section: Number of Taxis Stepper (Shown ONLY for SRRS) -->
+          <div id="srrs-taxis-section" class="hidden space-y-1.5">
+            <label class="block text-[10px] uppercase font-bold tracking-wider text-slate-400">Fleet Size</label>
+            <div class="flex items-center justify-between p-2 rounded-2xl bg-white/80 border border-slate-200/80">
+              <span class="text-xs font-bold text-slate-700 ml-2">Number of Taxis</span>
+              <div class="flex items-center gap-2">
+                <button id="taxi-dec-btn" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600 transition">-</button>
+                <span id="taxi-count-val" class="w-6 text-center text-xs font-black text-brand">2</span>
+                <button id="taxi-inc-btn" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600 transition">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section: Sliders (Density Weight & Tau) -->
+          <div class="space-y-3 pt-1">
+            <!-- Density Weight Slider -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Density Weight</span>
+                <span id="alpha-val" class="text-xs font-black text-slate-800">0.20</span>
+              </div>
+              <input id="alpha-slider" type="range" min="0.0" max="1.0" step="0.05" value="0.20" class="w-full" />
+            </div>
+
+            <!-- Tau Time Limit Slider -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Time Budget</span>
+                <span id="tau-val" class="text-xs font-black text-slate-800">10 min</span>
+              </div>
+              <input id="tau-slider" type="range" min="5" max="30" step="1" value="10" class="w-full" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -654,7 +765,19 @@
     </div>
 
     <!-- Scrollable Results Body -->
-    <div class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-5 space-y-4">
+
+      <!-- DRIVER PRIMARY ACTION BUTTONS (Google Maps Style) -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-start-nav" type="button" class="touch-btn py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/25 transition active:scale-[0.98]">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          <span>Start Nav</span>
+        </button>
+        <a id="btn-open-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="touch-btn py-2.5 px-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-[0.98]">
+          <svg class="w-4 h-4 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>Google Maps</span>
+        </a>
+      </div>
 
       <!-- 4 Stat Metric Cards -->
       <div class="grid grid-cols-2 gap-2.5">
@@ -903,8 +1026,8 @@
      * ─────────────────────────────────────────────────────────────
      */
     const AppState = {
-      // Config & Network
-      backendUrl: 'http://localhost:8000',
+      // Config & Network (use current origin so mobile & tablet devices work over LAN)
+      backendUrl: (window.location.protocol.startsWith('http') ? window.location.origin : 'http://localhost:8000'),
       mapboxToken: null,
       isDemoMode: false,
       mapLoaded: false,
@@ -956,7 +1079,7 @@
       { name: 'Jayanagar 4th Block', lat: 12.9308, lon: 77.5838, tag: 'South Commercial' }
     ];
 
-    const ACTIVE_HOTSPOTS = BANGALORE_HOTSPOTS;
+    let ACTIVE_HOTSPOTS = BANGALORE_HOTSPOTS;
     const SAMPLE_HOTSPOTS = BANGALORE_HOTSPOTS;
 
     /**
@@ -1273,16 +1396,42 @@
       taxiAnimationHandle: null,
 
       init(token) {
-        mapboxgl.accessToken = token;
+        const hasValidToken = token && typeof token === 'string' && token.startsWith('pk.');
+        if (hasValidToken) {
+          mapboxgl.accessToken = token;
+        }
+
+        const fallbackLightStyle = {
+          version: 8,
+          sources: {
+            'carto-light': {
+              type: 'raster',
+              tiles: [
+                'https://a.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png',
+                'https://b.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png'
+              ],
+              tileSize: 256,
+              attribution: '© OpenStreetMap'
+            }
+          },
+          layers: [{ id: 'carto-light-layer', type: 'raster', source: 'carto-light', minzoom: 0, maxzoom: 19 }]
+        };
 
         this.map = new mapboxgl.Map({
           container: 'map',
-          style: 'mapbox://styles/mapbox/light-v11', // Light glass aesthetic
+          style: hasValidToken ? 'mapbox://styles/mapbox/light-v11' : fallbackLightStyle,
           center: [AppState.lon, AppState.lat],
-          zoom: 12.3,
+          zoom: 12.6,
           minZoom: 9.0,
-          pitch: 35, // Premium 2.5D perspective
+          pitch: 30, // Clean 2.5D perspective
           attributionControl: false
+        });
+
+        this.map.on('error', (e) => {
+          if (e && e.error && (e.error.status === 401 || e.error.status === 403) && this.map) {
+            console.warn('Mapbox token rejected; switching to light raster tiles.');
+            this.map.setStyle(fallbackLightStyle);
+          }
         });
 
         // Add compact navigation control
@@ -1592,6 +1741,329 @@
 
     /**
      * ─────────────────────────────────────────────────────────────
+     * 3B. GOOGLE MAPS-STYLE TURN-BY-TURN NAVIGATION CONTROLLER
+     * ─────────────────────────────────────────────────────────────
+     */
+    const NavigationController = {
+      isActive: false,
+      voiceEnabled: true,
+      steps: [],
+      currentIndex: 0,
+      totalDistanceMeters: 0,
+      totalFare: 0,
+      totalMinutes: 10,
+
+      toRad(deg) { return (deg * Math.PI) / 180; },
+      toDeg(rad) { return (rad * 180) / Math.PI; },
+
+      haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = this.toRad(lat2 - lat1);
+        const dLon = this.toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(this.toRad(lat1)) * Math.cos(this.toRad(lat2)) *
+          Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+      },
+
+      bearingDeg(lat1, lon1, lat2, lon2) {
+        const y = Math.sin(this.toRad(lon2 - lon1)) * Math.cos(this.toRad(lat2));
+        const x = Math.cos(this.toRad(lat1)) * Math.sin(this.toRad(lat2)) -
+          Math.sin(this.toRad(lat1)) * Math.cos(this.toRad(lat2)) * Math.cos(this.toRad(lon2 - lon1));
+        return (this.toDeg(Math.atan2(y, x)) + 360) % 360;
+      },
+
+      cardinal(b) {
+        const dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+        return dirs[Math.round(b / 45) % 8];
+      },
+
+      formatDist(m) {
+        if (m < 1000) return `${Math.max(50, Math.round(m / 10) * 10)} m`;
+        return `${(m / 1000).toFixed(1)} km`;
+      },
+
+      getManeuver(prevBearing, currBearing, isFirst, isLast, zone) {
+        if (isLast) {
+          return { type: 'arrive', label: `Arrive at ${zone}` };
+        }
+        if (isFirst || prevBearing === null) {
+          return { type: 'straight', label: `Head ${this.cardinal(currBearing)} toward ${zone}` };
+        }
+        let delta = ((currBearing - prevBearing + 540) % 360) - 180; // -180..180
+        const abs = Math.abs(delta);
+        if (abs < 22) return { type: 'straight', label: `Continue straight toward ${zone}` };
+        if (abs > 145) return { type: 'uturn', label: `Make a U-turn toward ${zone}` };
+        if (delta > 0) {
+          if (abs < 55) return { type: 'slight-right', label: `Keep right toward ${zone}` };
+          return { type: 'right', label: `Turn right toward ${zone}` };
+        } else {
+          if (abs < 55) return { type: 'slight-left', label: `Keep left toward ${zone}` };
+          return { type: 'left', label: `Turn left toward ${zone}` };
+        }
+      },
+
+      getArrowSvg(type, sizeClass = 'w-7 h-7') {
+        switch (type) {
+          case 'left':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V9a3 3 0 0 0-3-3H5"/><polyline points="9 2 5 6 9 10"/></svg>`;
+          case 'right':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V9a3 3 0 0 1 3-3h10"/><polyline points="15 2 19 6 15 10"/></svg>`;
+          case 'slight-left':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20v-7L7 5"/><polyline points="13 5 7 5 7 11"/></svg>`;
+          case 'slight-right':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7L17 5"/><polyline points="11 5 17 5 17 11"/></svg>`;
+          case 'uturn':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20V9a5 5 0 0 0-10 0v9"/><polyline points="3 14 7 18 11 14"/></svg>`;
+          case 'arrive':
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+          default:
+            return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="4"/><polyline points="6 10 12 4 18 10"/></svg>`;
+        }
+      },
+
+      buildSteps(segments) {
+        if (!segments || segments.length === 0) return [];
+        const steps = [];
+        let totalDist = 0;
+        let prevBearing = null;
+
+        for (let i = 0; i < segments.length; i++) {
+          const cur = segments[i];
+          const next = segments[i + 1];
+          const dist = next
+            ? this.haversineMeters(cur.lat, cur.lon, next.lat, next.lon)
+            : 0;
+          totalDist += dist;
+          const b = next
+            ? this.bearingDeg(cur.lat, cur.lon, next.lat, next.lon)
+            : (prevBearing !== null ? prevBearing : 0);
+          const zone = cur.zone || 'Bengaluru Corridor';
+          const isFirst = i === 0;
+          const isLast = i === segments.length - 1;
+          const maneuver = this.getManeuver(prevBearing, b, isFirst, isLast, zone);
+
+          steps.push({
+            index: i,
+            segment: cur,
+            nextSegment: next || cur,
+            distanceMeters: dist,
+            distanceText: isLast ? 'Destination' : this.formatDist(dist),
+            bearing: b,
+            maneuverType: maneuver.type,
+            instruction: maneuver.label,
+            pickupPct: Math.round((cur.pickup_prob || 0.4) * 100),
+            earning: Number((cur.expected_earning || 0).toFixed(1)),
+            zone: zone,
+            reason: cur.step_reason || ''
+          });
+
+          prevBearing = b;
+        }
+
+        this.totalDistanceMeters = totalDist;
+        return steps;
+      },
+
+      buildGoogleMapsUrl(segments) {
+        if (!segments || segments.length === 0) return 'https://www.google.com/maps';
+        const origin = `${segments[0].lat},${segments[0].lon}`;
+        const destPt = segments[segments.length - 1];
+        const destination = `${destPt.lat},${destPt.lon}`;
+        const midPts = segments.slice(1, -1);
+        // Sample up to 6 waypoints so Google Maps URL stays short & valid
+        const sampled = midPts.length > 6
+          ? midPts.filter((_, idx) => idx % Math.ceil(midPts.length / 6) === 0).slice(0, 6)
+          : midPts;
+        const waypointsParam = sampled.length > 0
+          ? `&waypoints=${sampled.map(p => `${p.lat},${p.lon}`).join('|')}`
+          : '';
+        return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypointsParam}&travelmode=driving`;
+      },
+
+      setRoute(segments, meta = {}) {
+        this.steps = this.buildSteps(segments);
+        this.currentIndex = 0;
+        this.totalFare = meta.profit || 0;
+        this.totalMinutes = meta.minutes || AppState.tau || 10;
+
+        const gmapsBtn = document.getElementById('btn-open-gmaps');
+        if (gmapsBtn) {
+          gmapsBtn.href = this.buildGoogleMapsUrl(segments);
+        }
+        return this.steps;
+      },
+
+      speak(text) {
+        if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.rate = 1.02;
+          utter.lang = 'en-IN';
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      },
+
+      start() {
+        if (!this.steps || this.steps.length === 0) {
+          UIController.showToast('Find a route first to start navigation.', 'warning');
+          return;
+        }
+        this.isActive = true;
+        this.currentIndex = 0;
+
+        // Hide header & panels for clean Google Maps driving view
+        const header = document.querySelector('header');
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+        const mobileDock = document.getElementById('mobile-dock');
+        const layerControls = document.getElementById('map-layer-controls');
+        const floatingOpen = document.getElementById('floating-open-controls-btn');
+
+        if (header) header.classList.add('hidden');
+        if (mobileDock) mobileDock.classList.add('hidden');
+        if (layerControls) layerControls.classList.add('hidden');
+        if (floatingOpen) floatingOpen.classList.add('hidden');
+        if (leftPanel) leftPanel.classList.add('hidden');
+        if (rightPanel) rightPanel.classList.add('hidden');
+
+        document.getElementById('gmaps-nav-banner').classList.remove('hidden');
+        document.getElementById('gmaps-nav-bottom').classList.remove('hidden');
+
+        this.renderStep(0, true);
+      },
+
+      exit() {
+        this.isActive = false;
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+
+        const header = document.querySelector('header');
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+        const mobileDock = document.getElementById('mobile-dock');
+        const layerControls = document.getElementById('map-layer-controls');
+
+        if (header) header.classList.remove('hidden');
+        if (mobileDock) mobileDock.classList.remove('hidden');
+        if (layerControls) layerControls.classList.remove('hidden');
+        if (leftPanel) leftPanel.classList.remove('hidden');
+        if (rightPanel) rightPanel.classList.remove('hidden');
+
+        document.getElementById('gmaps-nav-banner').classList.add('hidden');
+        document.getElementById('gmaps-nav-bottom').classList.add('hidden');
+        MapEngine.highlightSegment(null, null);
+
+        if (MapEngine.map && this.steps.length > 0) {
+          const bounds = new mapboxgl.LngLatBounds();
+          this.steps.forEach(s => bounds.extend([s.segment.lon, s.segment.lat]));
+          MapEngine.map.fitBounds(bounds, { padding: 80, maxZoom: 14.5, pitch: 25, bearing: 0, duration: 900 });
+        }
+      },
+
+      renderStep(index, shouldSpeak = true) {
+        if (!this.steps || this.steps.length === 0) return;
+        const clamped = Math.max(0, Math.min(this.steps.length - 1, index));
+        this.currentIndex = clamped;
+        const step = this.steps[clamped];
+
+        // Update top green banner
+        const iconBox = document.getElementById('nav-maneuver-icon');
+        if (iconBox) iconBox.innerHTML = this.getArrowSvg(step.maneuverType, 'w-8 h-8 text-white');
+        document.getElementById('nav-step-distance').textContent = step.distanceText;
+        document.getElementById('nav-step-badge').textContent = `Step ${clamped + 1}/${this.steps.length}`;
+        document.getElementById('nav-step-instruction').textContent = step.instruction;
+        document.getElementById('nav-step-sub').textContent =
+          `Pickup chance ${step.pickupPct}% · Est. fare ₹${step.earning.toFixed(1)}`;
+
+        // Progress bar
+        const pct = Math.round(((clamped + 1) / this.steps.length) * 100);
+        document.getElementById('nav-progress-bar').style.width = `${pct}%`;
+
+        // Bottom bar summary
+        const remainingDist = this.steps.slice(clamped).reduce((sum, s) => sum + s.distanceMeters, 0);
+        const remRatio = this.totalDistanceMeters > 0 ? remainingDist / this.totalDistanceMeters : 0;
+        const remMin = Math.max(1, Math.round(this.totalMinutes * remRatio));
+        document.getElementById('nav-eta-min').textContent = `${remMin} min`;
+        document.getElementById('nav-total-dist').textContent = this.formatDist(remainingDist);
+        document.getElementById('nav-total-fare').textContent =
+          `Est. route fare ₹${this.totalFare.toFixed(0)} · Tap Next for next turn`;
+
+        // Enable/disable Prev
+        document.getElementById('btn-nav-prev').disabled = (clamped === 0);
+        const nextBtn = document.getElementById('btn-nav-next');
+        nextBtn.querySelector('span').textContent = (clamped === this.steps.length - 1) ? 'Finish' : 'Next';
+
+        // Highlight active segment & fly camera with bearing (Google Maps perspective)
+        MapEngine.highlightSegment(step.segment, step.nextSegment);
+        if (MapEngine.map) {
+          MapEngine.map.flyTo({
+            center: [step.segment.lon, step.segment.lat],
+            zoom: 16.0,
+            pitch: 50,
+            bearing: step.bearing || 0,
+            duration: 950,
+            essential: true
+          });
+        }
+
+        if (shouldSpeak) {
+          const phrase = step.maneuverType === 'arrive'
+            ? step.instruction
+            : `In ${step.distanceText}, ${step.instruction}`;
+          this.speak(phrase);
+        }
+      },
+
+      next() {
+        if (this.currentIndex >= this.steps.length - 1) {
+          UIController.showToast('You have arrived at the end of the recommended route!', 'success');
+          this.exit();
+        } else {
+          this.renderStep(this.currentIndex + 1, true);
+        }
+      },
+
+      prev() {
+        if (this.currentIndex > 0) {
+          this.renderStep(this.currentIndex - 1, true);
+        }
+      },
+
+      toggleVoice() {
+        this.voiceEnabled = !this.voiceEnabled;
+        const onIcon = document.getElementById('nav-voice-icon-on');
+        const offIcon = document.getElementById('nav-voice-icon-off');
+        if (onIcon) onIcon.classList.toggle('hidden', !this.voiceEnabled);
+        if (offIcon) offIcon.classList.toggle('hidden', this.voiceEnabled);
+        if (!this.voiceEnabled && 'speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        UIController.showToast(this.voiceEnabled ? 'Voice guidance on' : 'Voice guidance muted', 'info');
+      },
+
+      bindEvents() {
+        const startBtn = document.getElementById('btn-start-nav');
+        if (startBtn) startBtn.addEventListener('click', () => this.start());
+
+        const exitBtn = document.getElementById('btn-nav-exit');
+        if (exitBtn) exitBtn.addEventListener('click', () => this.exit());
+
+        const nextBtn = document.getElementById('btn-nav-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => this.next());
+
+        const prevBtn = document.getElementById('btn-nav-prev');
+        if (prevBtn) prevBtn.addEventListener('click', () => this.prev());
+
+        const voiceBtn = document.getElementById('btn-nav-voice');
+        if (voiceBtn) voiceBtn.addEventListener('click', () => this.toggleVoice());
+      }
+    };
+
+    /**
+     * ─────────────────────────────────────────────────────────────
      * 4. UI CONTROLLER & EVENT BINDINGS
      * ─────────────────────────────────────────────────────────────
      */
@@ -1599,6 +2071,8 @@
       typingTimeout: null,
 
       init() {
+        this.bindAdvancedToggle();
+        this.bindGpsButton();
         this.bindAlgorithmSelector();
         this.bindPersonaCards();
         this.bindSliders();
@@ -1610,10 +2084,45 @@
         this.bindResultsActions();
         this.bindSubmitButton();
         this.bindMobileNavigation();
+        NavigationController.bindEvents();
         this.updateCoordDisplay();
         if (window.innerWidth < 768) {
           this.setMobileView('controls');
         }
+      },
+
+      bindAdvancedToggle() {
+        const toggleBtn = document.getElementById('toggle-advanced-btn');
+        const body = document.getElementById('advanced-options-body');
+        const chevron = document.getElementById('toggle-advanced-chevron');
+        if (!toggleBtn || !body) return;
+        toggleBtn.addEventListener('click', () => {
+          const isHidden = body.classList.toggle('hidden');
+          if (chevron) chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+        });
+      },
+
+      bindGpsButton() {
+        const gpsBtn = document.getElementById('btn-gps');
+        if (!gpsBtn) return;
+        gpsBtn.addEventListener('click', () => {
+          if (!navigator.geolocation) {
+            this.showToast('GPS is not supported on this device.', 'warning');
+            return;
+          }
+          this.showToast('Getting your current GPS location...', 'info');
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const { latitude, longitude } = pos.coords;
+              MapEngine.setStartLocation(latitude, longitude, true);
+              this.showToast('Location updated from GPS!', 'success');
+            },
+            () => {
+              this.showToast('Could not read GPS. Please allow location access or pick a hotspot.', 'warning');
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
       },
 
       bindAlgorithmSelector() {
@@ -1946,7 +2455,7 @@
 
         document.getElementById('btn-recenter').addEventListener('click', () => {
           if (MapEngine.map) {
-            MapEngine.map.flyTo({ center: [116.39, 39.915], zoom: 12.0, pitch: 35, essential: true });
+            MapEngine.map.flyTo({ center: [AppState.lon || 77.6245, AppState.lat || 12.9352], zoom: 12.8, pitch: 30, bearing: 0, essential: true });
           }
         });
       },
@@ -2098,7 +2607,13 @@
           srrsFleetContainer.classList.add('hidden');
         }
 
-        // Segment Waypoints List
+        // Prepare turn-by-turn navigation & Google Maps link
+        NavigationController.setRoute(primaryRoute.segments || [], {
+          profit: primaryRoute.profit || 105.0,
+          minutes: primaryRoute.estimated_time_minutes || AppState.tau
+        });
+
+        // Segment Waypoints List (Google Maps Style Directions)
         this.renderSegmentsList(primaryRoute.segments || []);
 
         // Draw Route lines on map
@@ -2120,48 +2635,56 @@
           return;
         }
 
-        segments.forEach((seg, idx) => {
+        const steps = NavigationController.buildSteps(segments);
+
+        steps.forEach((step, idx) => {
+          const seg = step.segment;
           const row = document.createElement('div');
-          row.className = 'glass-card p-2.5 rounded-xl flex items-center justify-between text-xs transition hover:border-brand/40 hover:shadow-xs cursor-pointer group';
-          const stepProb = ((seg.pickup_prob || 0.4) * 100).toFixed(0);
-          const earning = (seg.expected_earning || 15.0).toFixed(1);
-          const zone = seg.zone || 'Bangalore Arterial';
-          const reason = seg.step_reason || (seg.novelty > 0.6 ? 'High novel corridor with low competing cruising cabs' : 'High density pickup corridor');
+          row.className = 'glass-card p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs transition hover:border-emerald-400/60 hover:shadow-xs cursor-pointer group';
+
+          const isLast = idx === steps.length - 1;
+          const iconBg = isLast
+            ? 'bg-emerald-600 text-white'
+            : (idx === 0 ? 'bg-brand text-white' : 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white');
 
           row.innerHTML = `
-            <div class="flex items-center gap-2.5 truncate">
-              <span class="w-6 h-6 rounded-lg bg-brand-light text-brand font-extrabold text-[11px] flex items-center justify-center shrink-0 group-hover:bg-brand group-hover:text-white transition">${idx + 1}</span>
-              <div class="truncate">
-                <div class="text-[11px] font-bold text-slate-700 truncate group-hover:text-brand transition">${zone}</div>
-                <div class="text-[9px] text-slate-400 flex items-center gap-1.5">
-                  <span>Seg #${seg.segment_id}</span>
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <div class="w-8 h-8 rounded-xl ${iconBg} flex items-center justify-center shrink-0 transition">
+                ${NavigationController.getArrowSvg(step.maneuverType, 'w-4 h-4')}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-bold text-slate-800 leading-tight truncate group-hover:text-emerald-700 transition">${step.instruction}</div>
+                <div class="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
+                  <span class="font-bold text-slate-700">${step.distanceText}</span>
                   <span>•</span>
-                  <span class="text-slate-500 italic max-w-[130px] truncate" title="${reason}">${reason}</span>
+                  <span class="text-brand font-semibold">${step.pickupPct}% pickup</span>
+                  ${step.reason ? `<span>•</span><span class="italic truncate" title="${step.reason}">${step.reason}</span>` : ''}
                 </div>
               </div>
             </div>
-            <div class="text-right shrink-0 pl-2">
-              <div class="text-[11px] font-extrabold text-emerald-600">₹${earning}</div>
-              <div class="text-[9px] font-bold text-brand bg-brand/5 px-1.5 py-0.5 rounded-md mt-0.5">${stepProb}% step</div>
+            <div class="text-right shrink-0 pl-1">
+              <div class="text-[11px] font-extrabold text-emerald-600">₹${step.earning.toFixed(1)}</div>
+              <div class="text-[9px] font-bold text-slate-400 mt-0.5">Step ${idx + 1}</div>
             </div>
           `;
 
           // Hover interaction: highlight segment on map
           row.addEventListener('mouseenter', () => {
-            const nextSeg = segments[idx + 1] || segments[idx];
-            MapEngine.highlightSegment(seg, nextSeg);
+            MapEngine.highlightSegment(seg, step.nextSegment);
           });
           row.addEventListener('mouseleave', () => {
             MapEngine.highlightSegment(null, null);
           });
 
-          // Click interaction: fly camera to segment location
+          // Click interaction: fly camera to segment with directional bearing
           row.addEventListener('click', () => {
             if (seg.lat && seg.lon && MapEngine.map) {
               MapEngine.map.flyTo({
                 center: [seg.lon, seg.lat],
-                zoom: 15.5,
-                duration: 1200
+                zoom: 15.8,
+                pitch: 45,
+                bearing: step.bearing || 0,
+                duration: 1000
               });
             }
           });
@@ -2279,8 +2802,12 @@
         }];
         MapEngine.renderRoutes(altRoute, 0);
 
-        // Update segments list
+        // Update segments list & Google Maps navigation steps
         if (segments.length) {
+          NavigationController.setRoute(segments, {
+            profit: altData.profit || 105.0,
+            minutes: altData.estimated_time_minutes || AppState.tau
+          });
           this.renderSegmentsList(segments);
         }
 

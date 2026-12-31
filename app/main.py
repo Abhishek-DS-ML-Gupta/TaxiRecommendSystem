@@ -16,7 +16,14 @@ except Exception:
     pass
 
 import os
+import sys
 from contextlib import asynccontextmanager
+
+# Ensure src/ is on sys.path before importing routers that depend on mora_llm
+_SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
