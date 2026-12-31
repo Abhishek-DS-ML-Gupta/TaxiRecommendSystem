@@ -13,7 +13,6 @@ import sys
 import numpy as np
 import pandas as pd
 import networkx as nx
-import scipy.sparse as sparse
 
 # Make src importable
 _SRC_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'src')

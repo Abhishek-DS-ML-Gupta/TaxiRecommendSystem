@@ -1,8 +1,11 @@
 import pandas as pd
 import numpy as np
-import scipy.sparse as sparse
 import os
 import networkx as nx
+try:
+    import scipy.sparse as sparse
+except ImportError:
+    sparse = None
 
 class DataProcessor:
     def __init__(self, data_dir='data'):
